@@ -8,3 +8,7 @@ dist/
 assets/meshy/glb/
 assets/meshy/meshy_output/
 assets/meshy/v1/
+
+# Normalized per-part intermediates (reproducible: tools/mesh/normalize.py)
+assets/meshy/normalized/
+__pycache__/
