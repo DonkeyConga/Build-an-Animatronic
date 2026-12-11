@@ -41,15 +41,16 @@ local function eyeRgb(index: number): Color3
 end
 
 local function sizeOf(parts: Types.Parts): Size
-	local frame = BotRules.frameSize(parts)
+	local frame: Size? = BotRules.frameSize(parts)
 	if frame then
 		return frame
 	end
-	for _, slot in SLOT_ORDER do
+	for _, slot: Slot in SLOT_ORDER do
 		local id = parts[slot]
 		local def = id and PartCatalog.get(id)
-		if def and def.size then
-			return def.size
+		local defSize: Size? = def and def.size
+		if defSize then
+			return defSize
 		end
 	end
 	return "Standard"
@@ -95,7 +96,7 @@ end
 
 function BotModel.build(bot: Bot, size: Size?): Model
 	PartVisuals.init()
-	local frameSize = size or sizeOf(bot.parts)
+	local frameSize: Size = size or sizeOf(bot.parts)
 	local model = Rig.build(frameSize)
 	model.Name = "Bot_" .. bot.id
 
@@ -113,7 +114,7 @@ function BotModel.build(bot: Bot, size: Size?): Model
 		headIsStandIn = bot.parts.Head ~= nil and not PartVisuals.hasMesh(bot.parts.Head, "Head"),
 		eyeColor = eyeRgb(bot.eyeColor),
 	}
-	for _, slot in SLOT_ORDER do
+	for _, slot: Slot in SLOT_ORDER do
 		local partId = bot.parts[slot]
 		if partId ~= nil and PartCatalog.get(partId) ~= nil then
 			local visual = PartVisuals.build(partId, slot, frameSize, opts)

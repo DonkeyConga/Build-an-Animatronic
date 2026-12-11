@@ -286,7 +286,7 @@ function PartVisuals.mount(visual: Model, slot: Slot, pivots: { [string]: BasePa
 	for _, d in visual:GetDescendants() do
 		if d:IsA("BasePart") then
 			local part = d :: BasePart
-			local pivot = pivots[(part:GetAttribute("Pivot") :: string?) or SLOT_PIVOT[slot]]
+			local pivot: BasePart? = pivots[(part:GetAttribute("Pivot") :: string?) or SLOT_PIVOT[slot]]
 			if pivot ~= nil then
 				part.CFrame = pivot.CFrame * part.CFrame
 				part.Anchored = false

@@ -56,7 +56,7 @@ end
 function BotRules.checkBoot(parts: Parts): (boolean, string?)
 	local missing = BotRules.missing(parts)
 	if #missing > 0 then
-		return false, "Missing: " .. table.concat(missing :: { string }, ", ")
+		return false, "Missing: " .. table.concat(missing, ", ")
 	end
 	local draw, cap = BotRules.powerDraw(parts), BotRules.capacity(parts)
 	if draw > cap then
@@ -90,16 +90,16 @@ function BotRules.canInstall(parts: Parts, partId: string): (boolean, Slot?, str
 		return false, nil, string.format("Wrong size: %s part, %s frame", tostring(def.size), frameSize), nil
 	end
 
-	local slots = PartCatalog.slotsFor(def.kind)
+	local slots: { Slot } = PartCatalog.slotsFor(def.kind)
 	if #slots == 0 then
 		return false, nil, "Unknown part", nil
 	end
-	for _, slot in slots do
+	for _, slot: Slot in slots do
 		if parts[slot] == nil then
 			return true, slot, nil, nil
 		end
 	end
-	local target = slots[1]
+	local target: Slot = slots[1]
 	return true, target, nil, parts[target]
 end
 

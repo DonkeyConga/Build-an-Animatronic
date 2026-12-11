@@ -21,6 +21,7 @@ export type PartDef = {
 	description: string,
 }
 
-export type Parts = { [Slot]: string }
+-- Keyed by Slot name. Typed [string] because Luau does not accept a literal-union as an indexer key.
+export type Parts = { [string]: string }
 
 return {}

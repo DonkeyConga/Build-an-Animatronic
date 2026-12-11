@@ -41,12 +41,12 @@ local function warnf(msg: string)
 	warn("[DataService] " .. msg)
 end
 
-local function withRetry<T>(fn: () -> T): (boolean, T?)
+local function withRetry(fn: () -> ...any): boolean
 	local wait = 1
 	for attempt = 1, ATTEMPTS do
 		local ok, result = pcall(fn)
 		if ok then
-			return true, result
+			return true
 		end
 		warnf(`attempt {attempt}/{ATTEMPTS} failed: {tostring(result)}`)
 		if attempt < ATTEMPTS then
@@ -54,7 +54,7 @@ local function withRetry<T>(fn: () -> T): (boolean, T?)
 			wait = math.min(wait * 2, 16)
 		end
 	end
-	return false, nil
+	return false
 end
 
 local function keyFor(player: Player): string
@@ -184,7 +184,7 @@ function DataService.load(player: Player): Profile
 			blocked = false
 			tooNew = false
 			loadedProfile = nil
-			dataStore:UpdateAsync(keyFor(player), function(old: any)
+			dataStore:UpdateAsync(keyFor(player), function(old: any): any
 				blocked = false
 				tooNew = false
 				loadedProfile = nil
@@ -247,7 +247,7 @@ local function write(player: Player, state: State, release: boolean)
 	local lostLock = false
 	local ok = withRetry(function()
 		lostLock = false
-		dataStore:UpdateAsync(keyFor(player), function(old: any)
+		dataStore:UpdateAsync(keyFor(player), function(old: any): any
 			lostLock = false
 			local now = os.time()
 			local record: Record? = if type(old) == "table" then old else nil

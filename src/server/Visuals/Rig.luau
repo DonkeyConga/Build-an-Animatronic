@@ -39,11 +39,11 @@ function Rig.scale(size: Size): number
 end
 
 -- Costume slot boxes (Head, Body, Arm, Leg) plus the Prop box, for a frame size.
-function Rig.boxes(size: Size): { [Kind]: Vector3 }
+function Rig.boxes(size: Size): { [string]: Vector3 }
 	local s = Rig.scale(size)
-	local out: { [Kind]: Vector3 } = {}
+	local out: { [string]: Vector3 } = {}
 	for kind, box in BASE_BOXES do
-		out[kind :: Kind] = box * s
+		out[kind] = box * s
 	end
 	return out
 end
