@@ -141,9 +141,9 @@ function ProfileSchema.migrate(raw: any): Profile
 
 	-- Fields absent from `raw` keep the new-profile defaults.
 	if raw.cash ~= nil then
-		profile.cash = nonNeg(raw.cash, profile.cash)
+		profile.cash = math.floor(nonNeg(raw.cash, profile.cash))
 	end
-	profile.lifetime = nonNeg(raw.lifetime, 0)
+	profile.lifetime = math.floor(nonNeg(raw.lifetime, 0)) -- money is saved in whole dollars
 	profile.stars = clampInt(raw.stars, 0, #Config.STAR_THRESHOLDS, 0)
 	profile.lastOnline = nonNeg(raw.lastOnline, 0)
 	profile.lastRate = nonNeg(raw.lastRate, 0)

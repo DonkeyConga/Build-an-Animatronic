@@ -28,6 +28,12 @@ return {
 		check.eq(#PartCatalog.STARTER_KIT, 10)
 	end,
 
+	["migrate keeps money in whole dollars"] = function()
+		local p = ProfileSchema.migrate({ cash = 12.9, lifetime = 99.99 })
+		check.eq(p.cash, 12)
+		check.eq(p.lifetime, 99)
+	end,
+
 	["migrate clamps negatives and drops unknown parts"] = function()
 		local p = ProfileSchema.migrate({ cash = -5, inventory = { bogus = 2, pip_head = 2, pip_arm = -1 } })
 		check.eq(p.cash, 0)

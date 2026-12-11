@@ -143,6 +143,17 @@ function DataService.isMemoryOnly(): boolean
 	return memoryOnly
 end
 
+-- True only when this player's progress will really be written: a loaded profile, a live DataStore
+-- and a session lock this server still owns. False for memory-only play, a failed load and a lost lock.
+function DataService.isSaving(player: Player): boolean
+	setup()
+	local state = states[player]
+	if state == nil or state.releasing then
+		return false
+	end
+	return DataPolicy.shouldSave({ loaded = state.loaded, memoryOnly = memoryOnly, lockOwned = state.lockOwned })
+end
+
 -- The live profile, or nil for an unknown player or one whose release has started. Gameplay
 -- handlers must treat nil as "gone": once the release hooks have folded the hands and crates
 -- into the profile, nothing may change it before the final save snapshot.

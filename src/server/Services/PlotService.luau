@@ -18,6 +18,7 @@ local FREE_TEXT = "For rent"
 local plots: { Model } = {}
 local byPlayer: { [Player]: PlotHandle } = {}
 local byIndex: { [number]: PlotHandle } = {}
+local releaseListeners: { (PlotHandle) -> () } = {}
 
 local function findPlots()
 	plots = {}
@@ -109,6 +110,12 @@ function PlotService.get(player: Player): PlotHandle?
 	return byPlayer[player]
 end
 
+-- Listeners run synchronously after a plot is freed, so a service can reset the plot's world
+-- state (the pizzeria Barrier) for the next owner. They must not yield.
+function PlotService.onRelease(fn: (PlotHandle) -> ())
+	table.insert(releaseListeners, fn)
+end
+
 function PlotService.release(player: Player)
 	local handle = byPlayer[player]
 	if not handle then
@@ -118,6 +125,11 @@ function PlotService.release(player: Player)
 	byIndex[handle.index] = nil
 	handle.model:SetAttribute("OwnerUserId", 0)
 	setSign(handle.model, FREE_TEXT)
+	for _, fn in releaseListeners do
+		xpcall(fn, function(err: any)
+			warn("[PlotService] release listener failed: " .. tostring(err))
+		end, handle)
+	end
 end
 
 -- The plot model an instance sits in (walks up to the Model carrying PlotIndex), or nil.

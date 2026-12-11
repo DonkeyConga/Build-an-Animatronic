@@ -351,6 +351,7 @@ function BuildService.togglePower(player: Player): Result
 			model:SetAttribute("Powered", false)
 		end
 		refresh(player)
+		BotService.touch(player)
 		return { ok = true }
 	end
 	local ok, reason = BuildService.canPowerOn(profile, bot)
@@ -363,6 +364,7 @@ function BuildService.togglePower(player: Player): Result
 	end
 	Net.ev("Fx"):FireClient(player, { kind = "boot", botId = bot.id })
 	refresh(player)
+	BotService.touch(player)
 	BotService.notify(player, "powered_on", nil)
 	if BotRules.setBonus(bot.parts) > 1 then
 		BotService.notify(player, "set_complete", nil)
@@ -449,6 +451,7 @@ function BuildService.rename(player: Player, arg: unknown): Result
 	if model then
 		BotModel.setNameplate(model, clean, BotRules.showpower(botNow.parts, botNow.glitched), 0)
 	end
+	BotService.touch(player)
 	return { ok = true }
 end
 

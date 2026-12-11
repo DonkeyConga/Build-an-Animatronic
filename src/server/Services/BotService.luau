@@ -357,6 +357,11 @@ function BotService.circuitDraw(player: Player): number
 	return BotService.circuitOf(profile.bots)
 end
 
+-- Tells listeners a bot changed in a way that does not rebuild it (power, name).
+function BotService.touch(player: Player)
+	fireChange(player)
+end
+
 -- Rebuilds one bot's model in place (after an install, removal or power change).
 function BotService.rebuild(player: Player, bot: Bot)
 	buildModel(player, bot, nil)

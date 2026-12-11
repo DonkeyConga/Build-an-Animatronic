@@ -19,8 +19,9 @@ local DeliveryService = require(Services.DeliveryService)
 local CarryService = require(Services.CarryService)
 local BotService = require(Services.BotService)
 local BuildService = require(Services.BuildService)
--- Tasks 12-13 add their services here, in this order:
--- EconomyService, NightService, VisitService
+local EconomyService = require(Services.EconomyService)
+-- Task 13 adds NightService between EconomyService and VisitService.
+local VisitService = require(Services.VisitService)
 local ordered: { { init: () -> (), start: () -> () } } = {
 	PlotService,
 	GoalService,
@@ -29,6 +30,8 @@ local ordered: { { init: () -> (), start: () -> () } } = {
 	CarryService,
 	BotService,
 	BuildService,
+	EconomyService,
+	VisitService,
 }
 
 for _, service in ordered do
@@ -60,6 +63,7 @@ local function onPlayerAdded(player: Player)
 		CarryService.watch(player)
 		DeliveryService.load(player) -- a visible crate for every profile.crates entry
 		BotService.spawnAll(player) -- every saved bot at its stand or spot
+		EconomyService.join(player) -- offline pay, Barrier, stars and goals caught up, first State
 	end
 	player.CharacterAdded:Connect(function(character)
 		teleportToSpawn(player, character)
