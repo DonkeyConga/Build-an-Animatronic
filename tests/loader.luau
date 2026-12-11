@@ -40,9 +40,12 @@ local function folderProxy(dir: string): any
 	})
 end
 
+-- Specs may register fake services (e.g. ServerStorage) by name before loading modules.
+local services: { [string]: any } = {}
+
 local fakeGame: any = {
-	GetService = function(_self: any, _name: string)
-		return { Shared = folderProxy(SHARED_DIR) }
+	GetService = function(_self: any, name: string)
+		return services[name] or { Shared = folderProxy(SHARED_DIR) }
 	end,
 }
 
@@ -56,7 +59,7 @@ local function makeEnv(path: string): { [string]: any }
 		math = math, string = string, table = table, os = os, bit32 = bit32,
 		utf8 = utf8, coroutine = coroutine, buffer = buffer,
 		Vector3 = roblox.Vector3, CFrame = roblox.CFrame, Color3 = roblox.Color3,
-		Enum = roblox.Enum, Instance = roblox.Instance,
+		Enum = roblox.Enum, Instance = roblox.Instance, UDim2 = roblox.UDim2,
 		game = fakeGame,
 		script = { Parent = folderProxy(parentDir(path)) },
 	}
@@ -80,6 +83,10 @@ loadFile = function(path: string): any
 	local value = chunk()
 	cache[path] = { value = value }
 	return value
+end
+
+function Loader.setService(name: string, service: any?)
+	services[name] = service
 end
 
 function Loader.load(path: string): any
