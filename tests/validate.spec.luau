@@ -27,6 +27,7 @@ return {
 		check.eq(Validate.colorIndex(0), nil)
 		check.eq(Validate.colorIndex(2.5), nil)
 		check.eq(Validate.colorIndex(math.huge), nil)
+		check.eq(Validate.colorIndex(-math.huge), nil)
 		check.eq(Validate.colorIndex("3"), nil)
 		check.eq(Validate.colorIndex(1), 1)
 		check.eq(Validate.colorIndex(12), 12)
@@ -39,6 +40,15 @@ return {
 		check.eq(Validate.botName("a\nb"), nil)
 		check.eq(Validate.botName("a\0b"), nil)
 		check.eq(Validate.botName(7), nil)
+		for _, bad in { "a\u{0085}b", "a\u{202E}b", "a\u{2066}b", "a\u{200B}b", "\u{FEFF}Pip",
+			"\u{00A0}", "\u{200B}", "\u{3000}\u{00A0}" } do
+			check.eq(Validate.botName(bad), nil, "should reject")
+		end
+		check.eq(Validate.botName("Pip"), "Pip")
+		check.eq(Validate.botName("Se\u{00F1}or \u{00D6}laf"), "Se\u{00F1}or \u{00D6}laf")
+		local emoji = string.rep("\u{1F600}", 20)
+		check.eq(Validate.botName(emoji), emoji)
+		check.eq(Validate.botName(string.rep("\u{1F600}", 21)), nil)
 	end,
 	["rate limiter is a token bucket per user and key"] = function()
 		local now = 0

@@ -8,6 +8,8 @@ local Hooks = require(script.Parent.Parent.Hooks)
 
 local PromptFilter = {}
 
+local connections: { [Instance]: { RBXScriptConnection } } = {}
+
 local function plotOf(instance: Instance): Model?
 	local current: Instance? = instance
 	while current do
@@ -23,8 +25,20 @@ local function isOwner(plot: Model?): boolean
 	return plot ~= nil and plot:GetAttribute("OwnerUserId") == Players.LocalPlayer.UserId
 end
 
+local function detach(prompt: Instance)
+	local list = connections[prompt]
+	if not list then
+		return
+	end
+	connections[prompt] = nil
+	for _, connection in list do
+		connection:Disconnect()
+	end
+end
+
+-- Idempotent: a prompt carrying both tags, or tagged again, is attached once.
 local function attach(prompt: Instance)
-	if not prompt:IsA("ProximityPrompt") then
+	if not prompt:IsA("ProximityPrompt") or connections[prompt] then
 		return
 	end
 	local plot = plotOf(prompt)
@@ -33,8 +47,20 @@ local function attach(prompt: Instance)
 		prompt.Enabled = if ownerOnly then isOwner(plot) else not isOwner(plot)
 	end
 	refresh()
+	local list: { RBXScriptConnection } = {}
+	connections[prompt] = list
 	if plot then
-		plot:GetAttributeChangedSignal("OwnerUserId"):Connect(refresh)
+		table.insert(list, plot:GetAttributeChangedSignal("OwnerUserId"):Connect(refresh))
+	end
+	table.insert(list, prompt.Destroying:Connect(function()
+		detach(prompt)
+	end))
+end
+
+-- Only detach when neither tag remains.
+local function onUntagged(prompt: Instance)
+	if not CollectionService:HasTag(prompt, "OwnerOnly") and not CollectionService:HasTag(prompt, "VisitorOnly") then
+		detach(prompt)
 	end
 end
 
@@ -43,6 +69,7 @@ local function watch(tag: string)
 		attach(prompt)
 	end
 	CollectionService:GetInstanceAddedSignal(tag):Connect(attach)
+	CollectionService:GetInstanceRemovedSignal(tag):Connect(onUntagged)
 end
 
 function PromptFilter.start()
