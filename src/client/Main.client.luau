@@ -1,0 +1,2 @@
+--!strict
+-- Client entry point. Filled in by Task 9.
