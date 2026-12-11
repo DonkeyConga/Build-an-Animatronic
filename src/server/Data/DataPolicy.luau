@@ -28,4 +28,16 @@ function DataPolicy.lockBlocks(lock: Lock?, myJobId: string, now: number): boole
 	return now - lock.time < DataPolicy.LOCK_STALE_SECONDS
 end
 
+-- True when a startup probe error means DataStores can never work here (unpublished place,
+-- Studio API access off, forbidden), so retrying is pointless.
+function DataPolicy.isNotAllowedError(message: string): boolean
+	local m = string.lower(message)
+	for _, needle in { "publish", "api", "studio", "403" } do
+		if string.find(m, needle, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
 return DataPolicy

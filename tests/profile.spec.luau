@@ -87,4 +87,21 @@ return {
 		check.eq(DataPolicy.lockBlocks({ jobId = "B", time = now - 60 }, "A", now), true)
 		check.eq(DataPolicy.lockBlocks({ jobId = "B", time = now - 901 }, "A", now), false)
 	end,
+
+	["leaving moves pending crates out of the crate list"] = function()
+		local p = ProfileSchema.new()
+		p.crates = { "pip_arm", "pip_arm", "pip_leg" }
+		local out = ProfileSchema.reconcileOnLeave(p, "pip_head", { "pip_arm" })
+		check.eq(out.inventory.pip_head, 1)
+		check.eq(out.inventory.pip_arm, 1)
+		check.eq(out.crates, { "pip_arm", "pip_leg" })
+		local none = ProfileSchema.reconcileOnLeave(p, nil, {})
+		check.eq(none.inventory, p.inventory)
+	end,
+
+	["probe errors classified"] = function()
+		check.eq(DataPolicy.isNotAllowedError("Studio access to APIs is not allowed"), true)
+		check.eq(DataPolicy.isNotAllowedError("403: Place is not published"), true)
+		check.eq(DataPolicy.isNotAllowedError("HTTP 500 InternalServerError"), false)
+	end,
 }

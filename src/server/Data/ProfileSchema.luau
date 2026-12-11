@@ -173,8 +173,9 @@ function ProfileSchema.migrate(raw: any): Profile
 	return profile
 end
 
--- Called when a player leaves: the part in hand and crates still in flight go back to the
--- inventory so nothing is lost. Returns a new profile; `profile.crates` is left as stored.
+-- Called when a player leaves: the part in hand and crates still undelivered go back to the
+-- inventory so nothing is lost. Each pending crate is also removed from `profile.crates`
+-- (one entry per id) so nothing is double-counted. Returns a new profile.
 function ProfileSchema.reconcileOnLeave(profile: Profile, carried: string?, pendingCrates: { string }): Profile
 	local out = ProfileSchema.migrate(profile)
 	if carried ~= nil and knownPart(carried) then
@@ -183,6 +184,10 @@ function ProfileSchema.reconcileOnLeave(profile: Profile, carried: string?, pend
 	for _, id in pendingCrates do
 		if knownPart(id) then
 			addPart(out.inventory, id, 1)
+		end
+		local i = table.find(out.crates, id)
+		if i then
+			table.remove(out.crates, i)
 		end
 	end
 	return out

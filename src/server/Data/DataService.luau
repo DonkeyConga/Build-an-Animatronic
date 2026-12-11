@@ -73,11 +73,24 @@ local function setup()
 
 	local ok = false
 	if game.PlaceId ~= 0 then
-		ok = pcall(function()
-			local s = DataStoreService:GetDataStore(Config.DATASTORE_NAME)
-			s:GetAsync("__probe") -- throws when API access is off
-			store = s
-		end)
+		local backoff = 1
+		for attempt = 1, 3 do
+			local success, err = pcall(function()
+				local s = DataStoreService:GetDataStore(Config.DATASTORE_NAME)
+				s:GetAsync("__probe") -- throws when API access is off
+				store = s
+			end)
+			if success then
+				ok = true
+				break
+			end
+			warnf(`startup probe {attempt}/3 failed: {tostring(err)}`)
+			if DataPolicy.isNotAllowedError(tostring(err)) or attempt == 3 then
+				break
+			end
+			task.wait(backoff)
+			backoff *= 2
+		end
 	end
 	if not ok or store == nil then
 		memoryOnly = true
