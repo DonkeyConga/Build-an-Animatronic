@@ -1,0 +1,275 @@
+{
+ "Head_Pip": {
+  "preview": "01a26675-e794-77ce-8e5d-ac23d475df2b",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26679-c9f5-70ec-9285-d9cc1337aa5d",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Head_Pip.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Head_Pip.png",
+  "refine_credits": 10
+ },
+ "Body_Pip": {
+  "preview": "01a26676-b2c0-727e-a6e8-4024f4d61078",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26679-cfcb-7408-ab9e-ddae17047eed",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Body_Pip.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Body_Pip.png",
+  "refine_credits": 10
+ },
+ "ArmR_Pip": {
+  "preview": "01a26676-cd31-7748-9ec8-e6a559682e51",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26679-d5c7-70b6-b038-0eca697198a2",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/ArmR_Pip.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/ArmR_Pip.png",
+  "refine_credits": 10
+ },
+ "LegR_Pip": {
+  "preview": "01a26676-e41b-70e5-9dfa-6e1690c25f5c",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26679-dc03-7539-88dd-8a057442f6de",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/LegR_Pip.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/LegR_Pip.png",
+  "refine_credits": 10
+ },
+ "Prop_Pip": {
+  "preview": "01a26676-fdd5-71c7-8335-b8532b518f04",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26679-e1f1-75d1-a47a-f771b461da17",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Prop_Pip.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Prop_Pip.png",
+  "refine_credits": 10
+ },
+ "Head_Tinker": {
+  "preview": "01a26677-13cf-72ff-b26d-d91eca951d07",
+  "preview_status": "SUCCEEDED",
+  "refine_attempt": 1,
+  "refine": "01a2667f-6cb0-778a-916a-a9759ff7bfc5",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Head_Tinker.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Head_Tinker.png",
+  "refine_credits": 10
+ },
+ "Body_Tinker": {
+  "preview": "01a26677-29fb-7267-be27-abce938ee547",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a2667f-73c8-7412-b07a-3c08939a7890",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Body_Tinker.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Body_Tinker.png",
+  "refine_credits": 10
+ },
+ "ArmR_Tinker": {
+  "preview": "01a26677-404b-713a-bea9-f20c566d0ae5",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a2667f-7ad7-71da-a969-d98831cf163d",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/ArmR_Tinker.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/ArmR_Tinker.png",
+  "refine_credits": 10
+ },
+ "LegR_Tinker": {
+  "preview": "01a26677-6f32-72cf-a022-61d55540c4dd",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a2667f-822d-7393-917e-e68e454889e4",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/LegR_Tinker.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/LegR_Tinker.png",
+  "refine_credits": 10
+ },
+ "Prop_Tinker": {
+  "preview": "01a26677-8400-748e-a502-84ec90b2a788",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a2667f-8959-7787-bae1-a96901e20d44",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Prop_Tinker.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Prop_Tinker.png",
+  "refine_credits": 10
+ },
+ "Head_Bramble": {
+  "preview": "01a26677-9891-7462-8541-3728f59cf611",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a2667f-9019-747f-aa23-085301d6e4f3",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Head_Bramble.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Head_Bramble.png",
+  "refine_credits": 10
+ },
+ "Body_Bramble": {
+  "preview": "01a26677-aefd-7316-87ad-5db5ddef1dd1",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a2667f-9699-70c0-a550-3f3aebd09b56",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Body_Bramble.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Body_Bramble.png",
+  "refine_credits": 10
+ },
+ "ArmR_Bramble": {
+  "preview": "01a26677-ddf9-7159-a7be-14cbd61aa270",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a2667f-9d20-754e-92ec-b80a985a5f87",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/ArmR_Bramble.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/ArmR_Bramble.png",
+  "refine_credits": 10
+ },
+ "LegR_Bramble": {
+  "preview": "01a26677-f3a9-7009-a8d9-23532a3e081e",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a2667f-a428-772d-baa7-9605d805ab9a",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/LegR_Bramble.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/LegR_Bramble.png",
+  "refine_credits": 10
+ },
+ "Prop_Bramble": {
+  "preview": "01a26678-2553-74e8-8aab-d8c4e8b0b983",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a2667f-ab89-709c-a1fd-41c4bf610dc4",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Prop_Bramble.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Prop_Bramble.png",
+  "refine_credits": 10
+ },
+ "Head_Lulu": {
+  "preview": "01a26678-53da-7688-aaca-99c50f8dc42b",
+  "preview_status": "SUCCEEDED",
+  "refine_attempt": 1,
+  "refine": "01a26680-68dc-759a-bd53-e2d3598c0480",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Head_Lulu.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Head_Lulu.png",
+  "refine_credits": 10
+ },
+ "Body_Lulu": {
+  "preview": "01a26678-6656-7375-a0bc-d4b912fa0c0a",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26680-6fc5-70e0-ac6d-efeede9be65b",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Body_Lulu.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Body_Lulu.png",
+  "refine_credits": 10
+ },
+ "ArmR_Lulu": {
+  "preview": "01a26678-7af0-76ba-a91c-8e1cb0488019",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26680-7666-74f4-a1e3-06a32645af7f",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/ArmR_Lulu.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/ArmR_Lulu.png",
+  "refine_credits": 10
+ },
+ "LegR_Lulu": {
+  "preview": "01a26678-90cd-70fa-a603-4584b3e4a1bf",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26680-7d89-7444-b7e4-faeedb579e99",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/LegR_Lulu.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/LegR_Lulu.png",
+  "refine_credits": 10
+ },
+ "Prop_Lulu": {
+  "preview": "01a26678-bef6-70d7-9c48-6b4bbfdc8092",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26680-8450-7324-9a94-e26efb50361b",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Prop_Lulu.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Prop_Lulu.png",
+  "refine_credits": 10
+ },
+ "Head_Ollie": {
+  "preview": "01a26678-d8f7-70d5-8001-7b7b089f7e46",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26680-8b2a-7745-aa20-7a1d167edde3",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Head_Ollie.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Head_Ollie.png",
+  "refine_credits": 10
+ },
+ "Body_Ollie": {
+  "preview": "01a26678-ec67-726c-be8c-e838f17ef62a",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26680-91f9-73c4-ab3a-129e98d251dd",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Body_Ollie.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Body_Ollie.png",
+  "refine_credits": 10
+ },
+ "ArmR_Ollie": {
+  "preview": "01a26678-ff8b-75e0-b5bb-33a180cc51a6",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26680-989b-73e2-afcd-6a088ea4a318",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/ArmR_Ollie.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/ArmR_Ollie.png",
+  "refine_credits": 10
+ },
+ "LegR_Ollie": {
+  "preview": "01a26679-2e24-70ae-9b2e-4af179fcee2b",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26680-9f26-71c7-a670-0d6a1300107e",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/LegR_Ollie.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/LegR_Ollie.png",
+  "refine_credits": 10
+ },
+ "Prop_Ollie": {
+  "preview": "01a26679-4343-74fa-8a7b-b918c694b82f",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26680-a5f3-7391-a446-de1d3777e878",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Prop_Ollie.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Prop_Ollie.png",
+  "refine_credits": 10
+ },
+ "Head_Bruno": {
+  "preview": "01a26679-579c-70dd-ad42-87cf2e972251",
+  "preview_status": "SUCCEEDED",
+  "refine_attempt": 1,
+  "refine": "01a26681-6126-764f-beec-02ddd16f1964",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Head_Bruno.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Head_Bruno.png",
+  "refine_credits": 10
+ },
+ "Body_Bruno": {
+  "preview": "01a26679-6e09-712d-a787-66542fcc37e5",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26681-6722-7043-a445-feff9044722c",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Body_Bruno.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Body_Bruno.png",
+  "refine_credits": 10
+ },
+ "ArmR_Bruno": {
+  "preview": "01a26679-836d-7596-9dda-ad37e9e829cc",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26681-6d5c-77e0-ac88-e4efb4828371",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/ArmR_Bruno.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/ArmR_Bruno.png",
+  "refine_credits": 10
+ },
+ "LegR_Bruno": {
+  "preview": "01a26679-9c79-76bf-b4c0-124355f2cc54",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26681-73d3-7207-8121-5734cb3713b0",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/LegR_Bruno.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/LegR_Bruno.png",
+  "refine_credits": 10
+ },
+ "Prop_Bruno": {
+  "preview": "01a26679-b2b5-7266-964a-8e55a9e07c5a",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26681-7a72-7555-91bd-a0787da4094e",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Prop_Bruno.glb",
+  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Prop_Bruno.png",
+  "refine_credits": 10
+ }
+}

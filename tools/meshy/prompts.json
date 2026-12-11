@@ -1,0 +1,182 @@
+[
+ {
+  "key": "Head_Pip",
+  "character": "Pip",
+  "size": "Small",
+  "prompt": "penguin mascot head only, isolated, no body, no neck, facing forward, navy blue and cream white with an orange beak and orange feet, small red bow tie. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "Body_Pip",
+  "character": "Pip",
+  "size": "Small",
+  "prompt": "penguin mascot torso only, chest belly and shoulders, no head, no arms, no legs, front facing, navy blue and cream white with an orange beak and orange feet, small red bow tie. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "ArmR_Pip",
+  "character": "Pip",
+  "size": "Small",
+  "prompt": "single right arm of a penguin mascot costume, hanging straight down, ending in a flipper, isolated, no body, navy blue and cream white with an orange beak and orange feet, small red bow tie. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "LegR_Pip",
+  "character": "Pip",
+  "size": "Small",
+  "prompt": "single right leg of a penguin mascot costume, standing straight upright, ending in a orange webbed penguin foot, isolated, no body, navy blue and cream white with an orange beak and orange feet, small red bow tie. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "Prop_Pip",
+  "character": "Pip",
+  "size": "Small",
+  "prompt": "black tap-dancing cane with a silver handle and white tip, slim and straight, isolated prop, no character. stylized toy-like cartoon prop, chunky rounded shapes, glossy painted finish, family-friendly, clean silhouette, game asset"
+ },
+ {
+  "key": "Head_Tinker",
+  "character": "Tinker",
+  "size": "Small",
+  "prompt": "clockwork mouse mascot head only, isolated, no body, no neck, facing forward, polished brass metal and dusty rose pink felt, round ears with brass rims, pink nose, wire whiskers. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "Body_Tinker",
+  "character": "Tinker",
+  "size": "Small",
+  "prompt": "clockwork mouse mascot torso only, chest belly and shoulders, no head, no arms, no legs, front facing, polished brass metal and dusty rose pink felt, round ears with brass rims, pink nose, wire whiskers. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "ArmR_Tinker",
+  "character": "Tinker",
+  "size": "Small",
+  "prompt": "single right arm of a clockwork mouse mascot costume, hanging straight down, ending in a small four-fingered brass mouse paw, isolated, no body, polished brass metal and dusty rose pink felt, round ears with brass rims, pink nose, wire whiskers. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "LegR_Tinker",
+  "character": "Tinker",
+  "size": "Small",
+  "prompt": "single right leg of a clockwork mouse mascot costume, standing straight upright, ending in a small mouse foot with brass toe cap, isolated, no body, polished brass metal and dusty rose pink felt, round ears with brass rims, pink nose, wire whiskers. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "Prop_Tinker",
+  "character": "Tinker",
+  "size": "Small",
+  "prompt": "large ornate brass wind-up key with a round bow handle, isolated prop, no character. stylized toy-like cartoon prop, chunky rounded shapes, glossy painted finish, family-friendly, clean silhouette, game asset"
+ },
+ {
+  "key": "Head_Bramble",
+  "character": "Bramble",
+  "size": "Standard",
+  "prompt": "badger mascot head only, isolated, no body, no neck, facing forward, charcoal grey fur with a bold white stripe down the face, moss green vest with brass buttons. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "Body_Bramble",
+  "character": "Bramble",
+  "size": "Standard",
+  "prompt": "badger mascot torso only, chest belly and shoulders, no head, no arms, no legs, front facing, charcoal grey fur with a bold white stripe down the face, moss green vest with brass buttons. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "ArmR_Bramble",
+  "character": "Bramble",
+  "size": "Standard",
+  "prompt": "single right arm of a badger mascot costume, hanging straight down, ending in a badger paw with short claws, isolated, no body, charcoal grey fur with a bold white stripe down the face, moss green vest with brass buttons. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "LegR_Bramble",
+  "character": "Bramble",
+  "size": "Standard",
+  "prompt": "single right leg of a badger mascot costume, standing straight upright, ending in a charcoal badger foot, isolated, no body, charcoal grey fur with a bold white stripe down the face, moss green vest with brass buttons. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "Prop_Bramble",
+  "character": "Bramble",
+  "size": "Standard",
+  "prompt": "wooden banjo with a cream drum head and brass tuning pegs, isolated prop, no character. stylized toy-like cartoon prop, chunky rounded shapes, glossy painted finish, family-friendly, clean silhouette, game asset"
+ },
+ {
+  "key": "Head_Lulu",
+  "character": "Lulu",
+  "size": "Standard",
+  "prompt": "llama mascot head only, isolated, no body, no neck, facing forward, lavender fluffy wool with gold accents, long upright ears, gold hoop earrings, long eyelashes. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "Body_Lulu",
+  "character": "Lulu",
+  "size": "Standard",
+  "prompt": "llama mascot torso only, chest belly and shoulders, no head, no arms, no legs, front facing, lavender fluffy wool with gold accents, long upright ears, gold hoop earrings, long eyelashes. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "ArmR_Lulu",
+  "character": "Lulu",
+  "size": "Standard",
+  "prompt": "single right arm of a llama mascot costume, hanging straight down, ending in a lavender wool hand with a gold cuff, isolated, no body, lavender fluffy wool with gold accents, long upright ears, gold hoop earrings, long eyelashes. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "LegR_Lulu",
+  "character": "Lulu",
+  "size": "Standard",
+  "prompt": "single right leg of a llama mascot costume, standing straight upright, ending in a lavender llama hoof with gold band, isolated, no body, lavender fluffy wool with gold accents, long upright ears, gold hoop earrings, long eyelashes. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "Prop_Lulu",
+  "character": "Lulu",
+  "size": "Standard",
+  "prompt": "vintage gold handheld stage microphone, isolated prop, no character. stylized toy-like cartoon prop, chunky rounded shapes, glossy painted finish, family-friendly, clean silhouette, game asset"
+ },
+ {
+  "key": "Head_Ollie",
+  "character": "Ollie",
+  "size": "Standard",
+  "prompt": "owl mascot head only, isolated, no body, no neck, facing forward, teal feathers with a plum purple chest and gold trim, huge round eyes. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "Body_Ollie",
+  "character": "Ollie",
+  "size": "Standard",
+  "prompt": "owl mascot torso only, chest belly and shoulders, no head, no arms, no legs, front facing, teal feathers with a plum purple chest and gold trim, huge round eyes. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "ArmR_Ollie",
+  "character": "Ollie",
+  "size": "Standard",
+  "prompt": "single right arm of a owl mascot costume, hanging straight down, ending in a feathered wing ending in feather fingers, isolated, no body, teal feathers with a plum purple chest and gold trim, huge round eyes. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "LegR_Ollie",
+  "character": "Ollie",
+  "size": "Standard",
+  "prompt": "single right leg of a owl mascot costume, standing straight upright, ending in a gold owl talon foot, isolated, no body, teal feathers with a plum purple chest and gold trim, huge round eyes. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "Prop_Ollie",
+  "character": "Ollie",
+  "size": "Standard",
+  "prompt": "plum and black magician top hat with a gold band, isolated prop, no character. stylized toy-like cartoon prop, chunky rounded shapes, glossy painted finish, family-friendly, clean silhouette, game asset"
+ },
+ {
+  "key": "Head_Bruno",
+  "character": "Bruno",
+  "size": "Giant",
+  "prompt": "walrus mascot head only, isolated, no body, no neck, facing forward, slate blue body with ivory tusks, bushy whiskers and a red bow tie. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "Body_Bruno",
+  "character": "Bruno",
+  "size": "Giant",
+  "prompt": "walrus mascot torso only, chest belly and shoulders, no head, no arms, no legs, front facing, slate blue body with ivory tusks, bushy whiskers and a red bow tie. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "ArmR_Bruno",
+  "character": "Bruno",
+  "size": "Giant",
+  "prompt": "single right arm of a walrus mascot costume, hanging straight down, ending in a big slate blue walrus flipper hand, isolated, no body, slate blue body with ivory tusks, bushy whiskers and a red bow tie. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "LegR_Bruno",
+  "character": "Bruno",
+  "size": "Giant",
+  "prompt": "single right leg of a walrus mascot costume, standing straight upright, ending in a wide slate blue walrus flipper foot, isolated, no body, slate blue body with ivory tusks, bushy whiskers and a red bow tie. stylized toy-like animatronic pizzeria mascot costume piece, chunky rounded shapes, visible metal bolts and panel seams, glossy painted plastic and soft felt, friendly, family-friendly cartoon style, clean silhouette, game asset"
+ },
+ {
+  "key": "Prop_Bruno",
+  "character": "Bruno",
+  "size": "Giant",
+  "prompt": "large shiny brass tuba, isolated prop, no character. stylized toy-like cartoon prop, chunky rounded shapes, glossy painted finish, family-friendly, clean silhouette, game asset"
+ }
+]

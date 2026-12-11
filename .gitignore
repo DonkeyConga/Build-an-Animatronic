@@ -2,3 +2,8 @@
 assets/meshy/raw/
 node_modules/
 *.tmp
+dist/
+# Raw Meshy downloads: 222 MB, kept out of git (Parker has animatronic-models.zip;
+# tools/meshy/download_by_ids.py re-fetches them). Task JSONs hold signed URLs.
+assets/meshy/glb/
+assets/meshy/meshy_output/
