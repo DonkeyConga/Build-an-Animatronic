@@ -17,14 +17,18 @@ local GoalService = require(Services.GoalService)
 local ShopService = require(Services.ShopService)
 local DeliveryService = require(Services.DeliveryService)
 local CarryService = require(Services.CarryService)
--- Tasks 11-13 add their services here, in this order:
--- BuildService, BotService, EconomyService, NightService, VisitService
+local BotService = require(Services.BotService)
+local BuildService = require(Services.BuildService)
+-- Tasks 12-13 add their services here, in this order:
+-- EconomyService, NightService, VisitService
 local ordered: { { init: () -> (), start: () -> () } } = {
 	PlotService,
 	GoalService,
 	ShopService,
 	DeliveryService,
 	CarryService,
+	BotService,
+	BuildService,
 }
 
 for _, service in ordered do
@@ -55,6 +59,7 @@ local function onPlayerAdded(player: Player)
 		PlotService.updateSign(player, profile.stars, #profile.bots)
 		CarryService.watch(player)
 		DeliveryService.load(player) -- a visible crate for every profile.crates entry
+		BotService.spawnAll(player) -- every saved bot at its stand or spot
 	end
 	player.CharacterAdded:Connect(function(character)
 		teleportToSpawn(player, character)
@@ -70,7 +75,7 @@ for _, player in Players:GetPlayers() do
 end
 
 -- One ordered teardown (R23/R23a). DataService.release runs every onRelease hook (carried part,
--- undelivered crates, later bot despawn) synchronously before it yields, then saves in its own
+-- undelivered crates, bot models) synchronously before it yields, then saves in its own
 -- thread; the plot is freed last so a new owner never inherits the old owner's crates or bots.
 Players.PlayerRemoving:Connect(function(player)
 	task.spawn(DataService.release, player)

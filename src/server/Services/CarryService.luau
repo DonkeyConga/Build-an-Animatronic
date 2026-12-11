@@ -25,10 +25,24 @@ local CARRY_OFFSET = CFrame.new(0, 0, -2.4) -- in front of the root part (forwar
 
 local limiter = Validate.RateLimiter.new(5, 5)
 local hands: { [Player]: Hand } = {}
+local changeListeners: { (Player) -> () } = {}
 local watchers: { [Player]: { RBXScriptConnection } } = {}
 
 local function toast(player: Player, message: string)
 	Net.ev("Toast"):FireClient(player, message)
+end
+
+-- Listeners run synchronously after the hands change (never yield in one).
+function CarryService.onChanged(fn: (Player) -> ())
+	table.insert(changeListeners, fn)
+end
+
+local function fireChanged(player: Player)
+	for _, fn in changeListeners do
+		xpcall(fn, function(err: any)
+			warn("[CarryService] change listener failed: " .. tostring(err))
+		end, player)
+	end
 end
 
 function CarryService.peek(player: Player): string?
@@ -89,6 +103,7 @@ function CarryService.give(player: Player, partId: string): boolean
 	else
 		warn("[CarryService] could not build carried model: " .. tostring(model))
 	end
+	fireChanged(player)
 	return true
 end
 
@@ -102,6 +117,7 @@ function CarryService.take(player: Player): string?
 	if hand.model then
 		hand.model:Destroy()
 	end
+	fireChanged(player)
 	return hand.partId
 end
 

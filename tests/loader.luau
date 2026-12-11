@@ -117,8 +117,22 @@ function Loader.fire(prompt: any, ...: any)
 	end
 end
 
+-- ClickDetectors are fakes too: recorded in Loader.clicks, fired with Loader.click(detector, player).
+Loader.clicks = {} :: { any }
+
+function Loader.click(detector: any, ...: any)
+	for _, fn in detector.MouseClick.handlers do
+		fn(...)
+	end
+end
+
 local fakeInstance: any = {
 	new = function(class: string)
+		if class == "ClickDetector" then
+			local detector: any = { ClassName = class, MouseClick = fakeSignal(), Destroy = function() end }
+			table.insert(Loader.clicks, detector)
+			return detector
+		end
 		if class == "ProximityPrompt" then
 			local attrs: { [string]: any } = {}
 			local prompt: any = {
@@ -157,6 +171,7 @@ local function makeEnv(path: string): { [string]: any }
 		utf8 = utf8, coroutine = coroutine, buffer = buffer,
 		Vector3 = roblox.Vector3, CFrame = roblox.CFrame, Color3 = roblox.Color3,
 		Enum = roblox.Enum, Instance = fakeInstance, UDim2 = roblox.UDim2,
+		Vector2 = roblox.Vector2, ColorSequence = roblox.ColorSequence,
 		game = fakeGame,
 		task = fakeTask,
 		script = { Parent = folderProxy(parentDir(path)) },
