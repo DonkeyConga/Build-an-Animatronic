@@ -30,6 +30,18 @@ local function isMarker(p: any): boolean
 	return p.Transparency == 1 and p.CanCollide == false and p.CanQuery == false and p.Anchored == true
 end
 
+-- {minX, maxX, minY, maxY, minZ, maxZ}
+local function aabb(d: any): { number }
+	local ext, cf = d.Size, d.CFrame
+	local function e(axis: string): number
+		return math.abs(cf.RightVector[axis]) * ext.X / 2
+			+ math.abs(cf.UpVector[axis]) * ext.Y / 2
+			+ math.abs(cf.LookVector[axis]) * ext.Z / 2
+	end
+	local ex, ey, ez = e("X"), e("Y"), e("Z")
+	return { cf.X - ex, cf.X + ex, cf.Y - ey, cf.Y + ey, cf.Z - ez, cf.Z + ez }
+end
+
 local function worldLook(part: any, att: any): any
 	return (part.CFrame * att.CFrame).LookVector
 end
@@ -149,9 +161,44 @@ for i = 1, 6 do
 		end
 	end
 
+	-- no marker footprint intersects a collidable, visible solid
+	for _, m in plot:GetDescendants() do
+		if m:IsA("BasePart") and isMarker(m) then
+			local mb = aabb(m)
+			for _, o in plot:GetDescendants() do
+				if o:IsA("BasePart") and o ~= m and o.CanCollide and o.Transparency < 1 then
+					local ob = aabb(o)
+					local hit = mb[1] < ob[2] - 0.01 and ob[1] < mb[2] - 0.01
+						and mb[3] < ob[4] - 0.01 and ob[3] < mb[4] - 0.01
+						and mb[5] < ob[6] - 0.01 and ob[5] < mb[6] - 0.01
+					check(not hit, `{plot.Name}.{m.Name} marker intersects solid {o.Name}`)
+				end
+			end
+		end
+	end
+
 	-- barrier
 	local barrier = child(plot, "Barrier", "Model")
 	if barrier then
+		local back = child(barrier, "BarrierGate", "BasePart")
+		local front = child(barrier, "BarrierFrontGate", "BasePart")
+		if back and front then
+			check(back.CanCollide and front.CanCollide, `{plot.Name} barrier gates must collide`)
+			-- backstage gate: in the shared-wall doorway (workshop side of the hall, near z 7)
+			local rb = pzFloor.CFrame:PointToObjectSpace(back.CFrame.Position)
+			check(rb.X < -28 and math.abs(rb.Z - (7 - 25)) < 3, `{plot.Name} BarrierGate must sit in the backstage doorway`)
+			-- front gate: in the street-facing wall doorway, nearer to the street axis than the hall centre
+			local rf = pzFloor.CFrame:PointToObjectSpace(front.CFrame.Position)
+			check(rf.Z > 22 and math.abs(rf.X) < 5, `{plot.Name} BarrierFrontGate must sit in the front doorway`)
+			check(math.abs(front.CFrame.Position.Z) < math.abs(pzFloor.CFrame.Position.Z), `{plot.Name} front door must open onto the street side`)
+			check(math.abs(front.CFrame.Position.Z) - 20 < 2, `{plot.Name} front gate must be at the street edge`)
+		end
+		local fs2 = child(barrier, "FrontSign", "BasePart")
+		if fs2 then
+			check(fs2:FindFirstChildOfClass("SurfaceGui") ~= nil, "FrontSign SurfaceGui")
+			-- street side: outside the pizzeria wall
+			check(math.abs(fs2.CFrame.Position.Z) < math.abs(front.CFrame.Position.Z), `{plot.Name} FrontSign faces the street`)
+		end
 		local bs = child(barrier, "BarrierSign", "BasePart")
 		if bs then
 			check(bs:FindFirstChildOfClass("SurfaceGui") ~= nil, "BarrierSign SurfaceGui")
@@ -164,12 +211,19 @@ for i = 1, 6 do
 	end
 	-- waypoints
 	local wps = child(plot, "Waypoints", "Folder")
+	local wsWaypoints = 0
 	if wps then
 		check(#wps:GetChildren() == 8, `{plot.Name} Waypoints count {#wps:GetChildren()}`)
 		for _, w in wps:GetChildren() do
 			check(w:IsA("BasePart") and isMarker(w), `{plot.Name} waypoint {w.Name} marker`)
-			check(w:IsA("BasePart") and within(w, pzFloor), `{plot.Name} waypoint {w.Name} inside pizzeria`)
+			local inWs = w:IsA("BasePart") and within(w, wsFloor)
+			local inPz = w:IsA("BasePart") and within(w, pzFloor)
+			check(inWs or inPz, `{plot.Name} waypoint {w.Name} inside workshop or pizzeria`)
+			if inWs then
+				wsWaypoints += 1
+			end
 		end
+		check(wsWaypoints >= 3, `{plot.Name} needs >= 3 workshop waypoints (has {wsWaypoints})`)
 	end
 	-- hall lights
 	local hl = child(plot, "HallLights", "Folder")

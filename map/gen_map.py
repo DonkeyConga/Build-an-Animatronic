@@ -8,8 +8,8 @@ local frame, then placed with a transform:
   local frame: x to the right, z toward the street (the plot "front"), y up.
   plot = 100 (x) by 50 (z). Workshop x 0..40, z 0..36 (40x36), with a yard in front of it
   (z 36..50). Pizzeria x 40..100, z 0..50 (60x50). They share the wall at x = 40,
-  which holds the backstage door (z 4..10). The pizzeria has no street door: you reach it
-  through the backstage door, which the "Grand Opening" Barrier blocks until bought.
+  which holds the backstage door (z 4..10). The pizzeria has a street door (front wall, x 66..74) and the
+  backstage door; the "Grand Opening" Barrier blocks both until bought.
   Plots 1-3: north row (identity). Plots 4-6: south row (rotated 180 degrees).
 
 SPOT / FACING CONVENTION (binding for the services):
@@ -222,11 +222,11 @@ def build_plot(index):
     # ---------------- pizzeria walls
     pz = []
     wall(p, pz, "PFront", "x", 49.5, 40.5, 100, 1,
-         openings=[(46, 54, 3, 9), (62, 70, 3, 9), (74, 82, 3, 9), (90, 98, 3, 9)], color=CREAM)
+         openings=[(46, 54, 3, 9), (56, 62, 3, 9), (66, 74, 0, 10), (78, 84, 3, 9), (90, 98, 3, 9)], color=CREAM)
     wall(p, pz, "PEast", "z", 99.5, 0, 50, 1, color=CREAM)
     wall(p, pz, "PBack", "x", 0.5, 40.5, 100, 1, color=CREAM)
-    for x0 in (46, 62, 74, 90):
-        pz.append(p.part(f"Window{x0}", x0 + 4, FLOOR + 6, 49.5, 8, 6, 0.3,
+    for x0, w in ((46, 8), (56, 6), (78, 6), (90, 8)):
+        pz.append(p.part(f"Window{x0}", x0 + w / 2, FLOOR + 6, 49.5, w, 6, 0.3,
                          rgb("#9fd8ff"), "Glass", transparency=0.55))
     # navy wainscot and marquee parapet on the pizzeria front
     pz.append(p.part("FrontTrim", 70, FLOOR + 1.2, 50.2, 59, 2.4, 0.4, NAVY, "SmoothPlastic"))
@@ -245,6 +245,7 @@ def build_plot(index):
     deco.append(p.part("DeliveryStripe", 14, 0.32, 38, 10, 0.05, 4, YELLOW, "SmoothPlastic", collide=False))
     deco.append(p.part("ManDoorFrame", 32, FLOOR + 10.3, 35.5, 4.6, 0.6, 1.2, NAVY, "SmoothPlastic"))
     # backstage door frame (both sides)
+    deco.append(p.part("FrontDoorFrame", 70, FLOOR + 10.3, 49.5, 8.6, 0.6, 1.2, NAVY, "SmoothPlastic"))
     deco.append(p.part("BackstageFrame", 40, FLOOR + 9.3, 7, 1.4, 0.6, 6.6, NAVY, "SmoothPlastic"))
     deco.append(p.part("BackstageSign", 38.9, FLOOR + 10.8, 7, 0.2, 1.4, 5.5, YELLOW, "SmoothPlastic",
                        children=[sign_gui("BackstageText", "BACKSTAGE", "Left", [500, 140], DEEP)]))
@@ -273,10 +274,10 @@ def build_plot(index):
     kids.append(p.part("Lever", 37.5, FLOOR + 1.6, 12, 1.2, 3.2, 1.2, STEEL, "Metal", children=[
         p.part("LeverHandle", 37.5, FLOOR + 3.5, 12, 0.6, 0.6, 2.4, RED, "SmoothPlastic", yaw=0)]))
     deco.append(p.part("RecycleBin", 37, FLOOR + 1.6, 30, 3, 3.2, 3, GREEN, "Metal"))
-    deco.append(p.part("Workbench", 4.5, FLOOR + 1.8, 3.5, 6, 3.6, 3, WOOD, "Wood"))
+    deco.append(p.part("Workbench", 32, FLOOR + 1.8, 9.5, 6, 3.6, 3, WOOD, "Wood"))
     # display pads on the west wall (visible pedestal + invisible spot marker, facing +x)
     for i in range(4):
-        z = 6 + i * 8
+        z = 10 + i * 7
         deco.append(p.part(f"PadBase{i+1}", 5, FLOOR + 0.3, z, 6.4, 0.6, 6.4, NAVY, "Metal"))
         deco.append(p.part(f"PadRing{i+1}", 5, FLOOR + 0.62, z, 5.4, 0.05, 5.4, YELLOW, "Neon", collide=False))
         kids.append(p.part(f"Pad{i+1}", 5, FLOOR + 0.8, z, 5, 0.2, 5, YELLOW, marker=True, children=[
@@ -316,12 +317,12 @@ def build_plot(index):
                                          "Color": rgb("#ffe2a8"), "Shadows": False})]))
     # tables (3 columns x 3 rows) and audience guests
     for ci, x in enumerate((56, 70, 84)):
-        for ri, z in enumerate((26, 36, 44)):
+        for ri, z in enumerate((26, 35, 43)):
             hall.append(p.part(f"Table{ci}{ri}", x, FLOOR + 2.6, z, 0.4, 6, 6, WOOD, "Wood", shape="Cylinder",
                                upright=True))
             hall.append(p.part(f"TableLeg{ci}{ri}", x, FLOOR + 1.2, z, 1, 2.4, 1, STEEL, "Metal"))
     aud = []
-    guests = [(61, 26), (75, 26), (89, 26), (61, 36), (75, 36), (89, 36), (51, 44), (77, 44)]
+    guests = [(61, 26), (75, 26), (89, 26), (61, 35), (75, 35), (89, 35), (51, 43), (77, 43)]
     colors = [PINK, TEAL, rgb("#e8c547"), rgb("#8fb8ff"), rgb("#ff9f6b"), rgb("#b79cff"), rgb("#7fd18b"), rgb("#f2a1c4")]
     for i, ((x, z), col) in enumerate(zip(guests, colors)):
         aud.append(node("Model", f"Guest{i+1}", None, {"BobPhase": i * 0.7}, [
@@ -333,14 +334,22 @@ def build_plot(index):
             c["Properties"]["CanCollide"] = False
     # waypoints for night wanderers: aisle crossings, all on open floor
     wps = []
-    for i, (x, z) in enumerate([(50, 20), (63, 20), (77, 20), (91, 20), (91, 31), (77, 31), (63, 31), (50, 31)]):
+    # 4 in the workshop's open floor (clear of furniture, pads, stand), 4 in the dining hall aisles
+    wp_pts = [(13, 23), (30, 18), (31, 28), (24, 8), (50, 20), (77, 20), (91, 31), (63, 31)]
+    for i, (x, z) in enumerate(wp_pts):
         wps.append(p.part(f"W{i+1}", x, FLOOR + 0.1, z, 2, 0.2, 2, TEAL, marker=True))
 
-    # ---------------- Barrier (blocks the backstage door on the pizzeria side)
+    # ---------------- Barrier: BarrierGate blocks the backstage door, BarrierFrontGate the street
+    # door (a service removes the whole Barrier model when the pizzeria is bought).
+    # BarrierSign (price) faces the workshop at the backstage door; FrontSign faces the street.
     bar = node("Model", "Barrier", None, None, [
         p.part("BarrierGate", 41.5, FLOOR + 4.5, 7, 1, 9, 6.4, YELLOW, "Metal"),
         p.part("BarrierStripe0", 41.0, FLOOR + 2.0, 7, 0.2, 1.4, 6.4, DEEP, "SmoothPlastic", collide=False),
         p.part("BarrierStripe1", 41.0, FLOOR + 5.5, 7, 0.2, 1.4, 6.4, DEEP, "SmoothPlastic", collide=False),
+        p.part("BarrierFrontGate", 70, FLOOR + 5, 48.5, 8, 10, 1, YELLOW, "Metal"),
+        p.part("BarrierFrontStripe", 70, FLOOR + 3.5, 48.0, 8, 1.4, 0.2, DEEP, "SmoothPlastic", collide=False),
+        p.part("FrontSign", 70, FLOOR + 8.0, 50.4, 7, 1.8, 0.3, DEEP, "SmoothPlastic", collide=False, children=[
+            sign_gui("FrontGui", "GRAND OPENING SOON", "Back", [700, 180], YELLOW, textname="Text")]),
         p.part("BarrierSign", 38.6, FLOOR + 6.0, 7, 0.3, 2.6, 5.4, DEEP, "SmoothPlastic", collide=False, children=[
             sign_gui("PriceGui", "GRAND OPENING", "Left", [540, 260], YELLOW, textname="Price")]),
     ])
