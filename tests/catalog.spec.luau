@@ -79,7 +79,10 @@ return {
 	end,
 
 	["config constants"] = function()
-		check.eq(Config.STAR_THRESHOLDS, { 500, 3000, 15000, 60000, 250000 })
+		check.eq(#Config.STAR_THRESHOLDS, 5)
+		for i = 2, 5 do
+			check.truthy(Config.STAR_THRESHOLDS[i] > Config.STAR_THRESHOLDS[i - 1], "thresholds ascend")
+		end
 		check.eq(Config.SIZE_SCALE, { Small = 0.75, Standard = 1.0, Giant = 1.5 })
 		check.eq(#Config.EYE_COLORS, 12)
 		check.eq(Config.PIZZERIA.stars, 1)

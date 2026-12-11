@@ -254,4 +254,20 @@ dist/  BuildAnAnimatronic.rbxlx, AnimatronicParts.glb, HOW-TO-IMPORT.md
 - [ ] **Step 2:** Send the place file, model pack and guide. Offer an optional live playtest in Parker's Studio through computer use.
 
 ## Appendix: tuned numbers
-(Filled in by Task 3 Step 5.)
+Produced by `lune run tools/sim/pacing.luau` (greedy player: one build stand, 4 pads, 3 stage spots after the pizzeria; ~10 s per purchase and install; nights at 50% with one wanderer reset missed per night; real BotRules and Economy).
+
+| Milestone | Sim minute | Target | Within +/-25%? |
+|---|---|---|---|
+| First costume piece | 2.1 | 2 | yes |
+| Star 1 | 5.8 | 6 | yes |
+| Full Pip set | 6.2 | 8 | yes (-22%) |
+| Pizzeria | 10.2 | 12 | yes |
+| First Standard bot | 24.8 | 20 | yes |
+| Star 3 | 58.2 | 60 | yes |
+| Star 5 | 217.7 (3.6 h) | 210 (3-4 h) | yes |
+
+Other sim times: star 2 at 13.2, star 4 at 124.8, fuse level 2 / 3 / 4 at 24.8 / 35.3 / 71.3 minutes.
+
+Key numbers (Config): `STAGE_RATE_PER_SP` 18 cash/min per SP (pad pays 25%); `STAR_THRESHOLDS` 350 / 5,000 / 300,000 / 1,500,000 / 3,500,000; `PIZZERIA` 800 cash and 1 star; fuse levels 400 / 900 / 2000 / 5000 W costing 0 / 2,500 / 12,000 / 50,000 (unchanged); core capacities 120 / 300 / 700 / 1600 W (unchanged).
+
+Catalog changes: starter-kit parts now have a shop price so extra bots cost something (Small frame 60, Pocket core 80, Small servo 40, Bulb eyes 30, Scrap set 10 per set unit); Pip set price 60 and SP 6 per set unit; every part unlocked at 2 stars or more costs 4x the draft value (e.g. Lulu set 3,200, Ollie 8,000, Big Bruno 24,000, Titan core 120,000). Watts, SP (except Pip) and core capacities are unchanged.

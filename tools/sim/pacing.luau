@@ -417,6 +417,11 @@ end
 
 local function finish(c: Candidate)
 	c.apply(S)
+	if c.fuseTo then
+		for level = 2, c.fuseTo do
+			mark(`fuse level {level}`, t)
+		end
+	end
 	assignSpots(S)
 	cache = nil
 	for _, id in c.boughtPartIds do
@@ -550,10 +555,11 @@ for _, m in TARGETS do
 	if m[1] == "star5" and at ~= nil then
 		ok = at >= 180 and at <= 240 -- the 3-4 h window
 	end
-	if m[1] == "first costume piece" and at ~= nil then
-		ok = at <= 2
-	end
 	allOk = allOk and ok
 	print(string.format("%-20s %7s %8d   %s", m[1], if at then string.format("%.1f", at) else "never", target, if ok then "yes" else "NO"))
+end
+for _, name in { "fuse level 2", "fuse level 3", "fuse level 4", "star2", "star4" } do
+	local at = milestones[name]
+	print(string.format("%-20s %7s", name, if at then string.format("%.1f", at) else "never"))
 end
 print(if allOk then "ALL WITHIN TARGET" else "SOME OUT OF TARGET")

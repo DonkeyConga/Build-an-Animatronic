@@ -10,7 +10,7 @@ local Config = {
 	SIZE_SCALE = { Small = 0.75, Standard = 1.0, Giant = 1.5 },
 
 	-- Cash per minute per Showpower point on a stage spot (pads pay PAD_RATE of this).
-	STAGE_RATE_PER_SP = 20,
+	STAGE_RATE_PER_SP = 18,
 	PAD_RATE = 0.25,
 	NIGHT_INCOME_MULT = 0.5,
 	SET_BONUS = 1.5,
@@ -32,7 +32,7 @@ local Config = {
 	REBOOT_FEE_MINUTES = 2,
 
 	STARTING_CASH = 0,
-	STAR_THRESHOLDS = { 500, 3000, 15000, 60000, 250000 },
+	STAR_THRESHOLDS = { 350, 5000, 300000, 1500000, 3500000 },
 
 	-- Venue circuit wattage per fuse box level (level 1 is the default).
 	FUSE_LEVELS = {
@@ -42,7 +42,7 @@ local Config = {
 		{ capacity = 5000, cost = 50000 },
 	},
 
-	PIZZERIA = { price = 1500, stars = 1 },
+	PIZZERIA = { price = 800, stars = 1 },
 
 	EYE_COLORS = {
 		{ 255, 255, 255 }, { 255, 80, 80 }, { 255, 150, 60 }, { 255, 220, 70 },
