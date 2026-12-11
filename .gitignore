@@ -7,3 +7,4 @@ dist/
 # tools/meshy/download_by_ids.py re-fetches them). Task JSONs hold signed URLs.
 assets/meshy/glb/
 assets/meshy/meshy_output/
+assets/meshy/v1/

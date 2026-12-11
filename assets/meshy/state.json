@@ -191,13 +191,15 @@
   "refine_credits": 10
  },
  "Body_Ollie": {
-  "preview": "01a26678-ec67-726c-be8c-e838f17ef62a",
-  "preview_status": "SUCCEEDED",
-  "refine": "01a26680-91f9-73c4-ab3a-129e98d251dd",
-  "refine_status": "SUCCEEDED",
-  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Body_Ollie.glb",
-  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Body_Ollie.png",
-  "refine_credits": 10
+  "v1": {
+   "preview": "01a26678-ec67-726c-be8c-e838f17ef62a",
+   "preview_status": "SUCCEEDED",
+   "refine": "01a26680-91f9-73c4-ab3a-129e98d251dd",
+   "refine_status": "SUCCEEDED",
+   "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Body_Ollie.glb",
+   "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Body_Ollie.png",
+   "refine_credits": 10
+  }
  },
  "ArmR_Ollie": {
   "preview": "01a26678-ff8b-75e0-b5bb-33a180cc51a6",
@@ -237,13 +239,15 @@
   "refine_credits": 10
  },
  "Body_Bruno": {
-  "preview": "01a26679-6e09-712d-a787-66542fcc37e5",
-  "preview_status": "SUCCEEDED",
-  "refine": "01a26681-6722-7043-a445-feff9044722c",
-  "refine_status": "SUCCEEDED",
-  "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Body_Bruno.glb",
-  "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Body_Bruno.png",
-  "refine_credits": 10
+  "v1": {
+   "preview": "01a26679-6e09-712d-a787-66542fcc37e5",
+   "preview_status": "SUCCEEDED",
+   "refine": "01a26681-6722-7043-a445-feff9044722c",
+   "refine_status": "SUCCEEDED",
+   "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Body_Bruno.glb",
+   "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Body_Bruno.png",
+   "refine_credits": 10
+  }
  },
  "ArmR_Bruno": {
   "preview": "01a26679-836d-7596-9dda-ad37e9e829cc",
