@@ -22,6 +22,53 @@
 					"$path": "src/client"
 				}
 			}
+		},
+		"Workspace": {
+			"$className": "Workspace",
+			"Map": {
+				"$path": "map/Map.model.json"
+			}
+		},
+		"Lighting": {
+			"$className": "Lighting",
+			"$properties": {
+				"ClockTime": 14,
+				"Brightness": 2,
+				"Ambient": [
+					0.35,
+					0.38,
+					0.5
+				],
+				"OutdoorAmbient": [
+					0.45,
+					0.47,
+					0.6
+				],
+				"ColorShift_Top": [
+					1,
+					0.94,
+					0.8
+				]
+			},
+			"Atmosphere": {
+				"$className": "Atmosphere",
+				"$properties": {
+					"Density": 0.3,
+					"Offset": 0.25,
+					"Color": [
+						0.78,
+						0.82,
+						0.95
+					],
+					"Decay": [
+						0.36,
+						0.42,
+						0.7
+					],
+					"Glare": 0,
+					"Haze": 1
+				}
+			}
 		}
 	}
 }
