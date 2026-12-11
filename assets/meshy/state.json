@@ -200,7 +200,13 @@
    "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Body_Ollie.png",
    "refine_credits": 10
   },
-  "preview": "01a26698-4e5f-714e-9907-7ea087ba0456"
+  "preview": "01a26698-4e5f-714e-9907-7ea087ba0456",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26699-2161-7537-b508-ca0b34dfa003",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/user/Build-an-Animatronic/assets/meshy/glb/Body_Ollie.glb",
+  "thumb": "/home/user/Build-an-Animatronic/assets/meshy/thumbs/Body_Ollie.png",
+  "refine_credits": 10
  },
  "ArmR_Ollie": {
   "preview": "01a26678-ff8b-75e0-b5bb-33a180cc51a6",
@@ -249,7 +255,13 @@
    "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Body_Bruno.png",
    "refine_credits": 10
   },
-  "preview": "01a26698-6522-713a-8a9a-f79dbf4443a5"
+  "preview": "01a26698-6522-713a-8a9a-f79dbf4443a5",
+  "preview_status": "SUCCEEDED",
+  "refine": "01a26699-28bc-7670-ad1b-6a992df79c5a",
+  "refine_status": "SUCCEEDED",
+  "glb": "/home/user/Build-an-Animatronic/assets/meshy/glb/Body_Bruno.glb",
+  "thumb": "/home/user/Build-an-Animatronic/assets/meshy/thumbs/Body_Bruno.png",
+  "refine_credits": 10
  },
  "ArmR_Bruno": {
   "preview": "01a26679-836d-7596-9dda-ad37e9e829cc",
