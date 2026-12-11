@@ -312,17 +312,30 @@ return {
 		check.eq(active, true)
 		action, _, active = B.standPromptState({ Frame = "frame_small" }, "motor_standard", false)
 		check.eq(action, "Wrong size: Standard part, Small frame")
-		check.eq(active, false)
+		check.eq(active, true, "a refusal stays visible so the reason can be read")
 		action, _, active = B.standPromptState(nil, "core_pocket", false)
 		check.eq(action, "Install a frame first")
-		check.eq(active, false)
-		action, _, active = B.standPromptState({ Frame = "frame_small" }, "core_pocket", true)
+		check.eq(active, true)
+		local object: string
+		local slot: any
+		action, object, active, slot = B.standPromptState({ Frame = "frame_small" }, "core_pocket", true)
 		check.eq(action, "Power off first")
-		check.eq(active, false)
+		check.eq(object, "Pocket Core")
+		check.eq(active, true)
+		check.eq(slot, nil)
+		action, object, active, slot = B.standPromptState({ Frame = "frame_small" }, "motor_standard", false)
+		check.eq(object, "Standard Servo")
+		check.eq(slot, nil)
+		action, object, active, slot = B.standPromptState({ Frame = "frame_small" }, "core_pocket", false)
+		check.eq(slot, "Core")
+		action, object, active, slot = B.standPromptState(nil, nil, false)
+		check.eq(active, false, "empty hands hide the prompt")
+		check.eq(slot, nil)
+		check.eq({ B.plugPromptState({ powered = true, plugged = true } :: any) }, { "Power off first", true })
 		-- a frame swap under size-locked parts is refused with the rule's reason
 		action, _, active = B.standPromptState({ Frame = "frame_small", Motor = "motor_small" }, "frame_standard", false)
 		check.eq(action, "Remove costume and motors first")
-		check.eq(active, false)
+		check.eq(active, true)
 		action, _, active = B.standPromptState({ Frame = "frame_small", Core = "core_pocket" }, "frame_standard", false)
 		check.eq(action, "Swap Standard Frame")
 	end,
@@ -788,19 +801,20 @@ return {
 	end,
 
 	["rename rejects bad names before any filter call, and spam is limited"] = function()
-		inCase(function()
-			local w = build()
-			local p = join(w, function(profile: any)
-				table.insert(profile.bots, record("x", "Stand", STARTER, { name = "Old" }))
-			end)
-			filter.fail = true -- a filter call would show as the "Couldn't check" reason
-			for _, bad in { "", "   ", string.rep("a", 21), "a\0b", "x\u{202E}y", 5, false, { "a" }, string.rep("é", 100) } do
+		-- a fresh player per input: the rate limiter (burst 2) must not be what refuses them
+		for _, bad in { "", "   ", string.rep("a", 21), "a\0b", "x\u{202E}y", 5, false, { "a" }, string.rep("é", 100) } do
+			inCase(function()
+				local w = build()
+				local p = join(w, function(profile: any)
+					table.insert(profile.bots, record("x", "Stand", STARTER, { name = "Old" }))
+				end)
+				filter.fail = true -- a filter call would show as "Couldn't check that name"
 				local r = w.Build.rename(p, bad)
 				check.eq(r.ok, false)
-				check.truthy(r.reason ~= "Couldn't check that name, try again", "not filtered: " .. tostring(bad))
-			end
-			check.eq(standOf(w, p).name, "Old")
-		end)
+				check.eq(r.reason, "That name won't work (1-20 letters, no odd characters)", "input: " .. tostring(bad))
+				check.eq(standOf(w, p).name, "Old")
+			end)
+		end
 		inCase(function()
 			local w = build()
 			local p = join(w, function(profile: any)
@@ -873,15 +887,101 @@ return {
 			end)
 			local prompt = w.promptsOf[1].StandPrompt
 			check.eq(prompt.attrs.Active, false)
+			check.eq(prompt.attrs.InstallSlot, nil)
 			w.Carry.give(p, "core_ember")
 			check.eq(prompt.ActionText, "Swap Ember Core")
 			check.eq(prompt.attrs.Active, true)
+			check.eq(prompt.attrs.InstallSlot, "Core")
 			w.Carry.take(p)
 			check.eq(prompt.attrs.Active, false)
+			check.eq(prompt.attrs.InstallSlot, nil, "cleared with empty hands")
 			w.Carry.give(p, "motor_standard")
 			check.eq(prompt.ActionText, "Wrong size: Standard part, Small frame")
+			check.eq(prompt.ObjectText, "Standard Servo")
+			check.eq(prompt.attrs.Active, true, "the reason is readable in play")
+			check.eq(prompt.attrs.InstallSlot, nil, "no glow for a refused part")
+			-- triggering the visible refusal refuses server-side with a toast
+			loader.fire(prompt, p)
+			check.eq(lastToast(), "Wrong size: Standard part, Small frame")
+			check.eq(w.Carry.peek(p), "motor_standard")
+			w.Carry.take(p)
+			w.Carry.give(p, "eyes_bulb")
+			check.eq(prompt.attrs.InstallSlot, "Eyes")
+			w.DataService.release(p)
+			check.eq(prompt.attrs.InstallSlot, nil, "cleared when release starts")
 			check.eq(prompt.attrs.Active, false)
 		end)
+	end,
+
+	["the plug prompt explains why it cannot unplug a powered bot"] = function()
+		inCase(function()
+			local w = build()
+			local p = join(w, function(profile: any)
+				table.insert(profile.bots, record("x", "Stand", STARTER, { plugged = true }))
+			end)
+			local plug = w.promptsOf[1].PlugPrompt
+			check.eq(plug.ActionText, "Unplug")
+			w.Build.togglePower(p)
+			check.eq(plug.ActionText, "Power off first")
+			check.eq(plug.attrs.Active, true)
+			loader.fire(plug, p)
+			check.eq(lastToast(), "Power off first")
+			check.eq(standOf(w, p).plugged, true)
+		end)
+	end,
+
+	["stand prompts use E/F/R/H, gamepad X/Y/L1/R1, and always show; G stays free"] = function()
+		local set = build().promptsOf[1]
+		local always = roblox.Enum.ProximityPromptExclusivity.AlwaysShow
+		local expect = {
+			StandPrompt = { roblox.Enum.KeyCode.E, roblox.Enum.KeyCode.ButtonX },
+			DeployPrompt = { roblox.Enum.KeyCode.F, roblox.Enum.KeyCode.ButtonY },
+			EyeColorPrompt = { roblox.Enum.KeyCode.R, roblox.Enum.KeyCode.ButtonL1 },
+			NamePrompt = { roblox.Enum.KeyCode.H, roblox.Enum.KeyCode.ButtonR1 },
+		}
+		for name, keys in expect do
+			check.truthy(set[name].KeyboardKeyCode == keys[1], name .. " key")
+			check.truthy(set[name].GamepadKeyCode == keys[2], name .. " gamepad")
+			check.truthy(set[name].Exclusivity == always, name .. " exclusivity")
+		end
+		for _, prompt in set do
+			check.truthy(prompt.KeyboardKeyCode ~= roblox.Enum.KeyCode.G, "G is the Store key")
+		end
+	end,
+
+	["power on at exactly the fuse capacity is allowed, one watt over is refused"] = function()
+		local w = build()
+		local B = w.Build
+		local level = w.Config.FUSE_LEVELS[1]
+		local original = level.capacity
+		local filler = { Frame = "frame_standard", Motor = "motor_standard", Eyes = "eyes_spot" } -- 130 W
+		local own = w.BotRules.powerDraw(STARTER)
+		local others = w.BotRules.powerDraw(filler)
+		check.eq(others, 130)
+		local function profileFor(): any
+			return {
+				fuseLevel = 1,
+				bots = {
+					record("s", "Stand", STARTER, { plugged = true }),
+					record("f", "Pad1", filler, { powered = true }),
+				},
+			}
+		end
+		for _, case in {
+			{ capacity = own + others, allowed = true, label = "exactly at capacity" },
+			{ capacity = own + others + 1, allowed = true, label = "1 W under capacity" },
+			{ capacity = own + others - 1, allowed = false, label = "1 W over capacity" },
+		} do
+			level.capacity = case.capacity
+			local profile = profileFor()
+			local ok, reason = B.canPowerOn(profile, profile.bots[1])
+			level.capacity = original
+			check.eq(ok, case.allowed, case.label)
+			if not case.allowed then
+				check.eq(reason, "Circuit overloaded: upgrade the fuse box")
+			end
+		end
+		check.eq(level.capacity, original)
 	end,
 
 	["leaving with a bot on the stand and bots deployed keeps every record"] = function()
@@ -955,12 +1055,37 @@ return {
 		end)
 	end,
 
-	["the late-bound goal notify never throws"] = function()
+	["the late-bound goal notify reaches GoalService, and a throwing GoalService does not stop the work"] = function()
 		inCase(function()
 			local w = build()
 			local p = join(w)
-			-- the real helper reaches the GoalService stub
+			-- normal: the real helper reaches the stub's notify and warns about nothing
+			local reached = 0
+			local goal = loader.load("src/server/Services/GoalService.luau")
+			local original = goal.notify
+			goal.notify = function()
+				reached += 1
+			end
 			w.realNotify(p, "installed", "Frame")
+			check.eq(reached, 1, "GoalService.notify was called")
+			check.eq(#loader.warnings, 0, "no warning in the normal case")
+			-- throwing notify: warned about, and the caller carries on
+			goal.notify = function()
+				error("goal boom")
+			end
+			local done = false
+			w.realNotify(p, "installed", "Frame")
+			done = true
+			goal.notify = original
+			check.truthy(done, "operation completed")
+			local warned = false
+			for _, text in loader.warnings do
+				if string.find(text, "[BotService] goal notify failed", 1, true) then
+					warned = true
+				end
+			end
+			check.truthy(warned, "the failure is reported")
+			loader.warnings = {}
 		end)
 	end,
 }

@@ -71,32 +71,39 @@ end
 
 -- ---------------------------------------------------------------- pure prompt text
 
--- (action text, object text, active) for the stand prompt. Text is only a hint: install()
--- re-checks everything.
-function BuildService.standPromptState(parts: Types.Parts?, carried: string?, powered: boolean): (string, string, boolean)
-	local object = "Build stand"
+-- (action text, object text, active, install slot) for the stand prompt. A refusal the player
+-- should read stays visible (R32): the reason is the action text and the part is the object.
+-- Only "nothing in hand" hides it. The slot is set only when the part can go in (R33: the client
+-- glows that socket). Text is only a hint: install() re-checks everything.
+function BuildService.standPromptState(
+	parts: Types.Parts?,
+	carried: string?,
+	powered: boolean
+): (string, string, boolean, Slot?)
 	if carried == nil then
-		return "Carry a part here", object, false
-	end
-	if powered then
-		return "Power off first", object, false
-	end
-	local ok, _slot, reason, old = BotRules.canInstall(parts or {}, carried)
-	if not ok then
-		return reason or "Can't install that", object, false
+		return "Carry a part here", "Build stand", false, nil
 	end
 	local def = PartCatalog.get(carried)
-	local name = if def then def.name else carried
-	return (if old ~= nil then "Swap " else "Install ") .. name, object, true
+	local object = if def then def.name else "Build stand"
+	if powered then
+		return "Power off first", object, true, nil
+	end
+	local ok, slot, reason, old = BotRules.canInstall(parts or {}, carried)
+	if not ok or slot == nil then
+		return reason or "Can't install that", object, true, nil
+	end
+	local verb = if old ~= nil then "Swap " else "Install "
+	local action = verb .. object
+	return action, "Build stand", true, findSlot(slot)
 end
 
--- Plug prompt: (action, active). Unplugging needs the power off.
+-- Plug prompt: (action, active). Unplugging needs the power off, and says so (R32).
 function BuildService.plugPromptState(bot: Bot?): (string, boolean)
 	if bot == nil then
 		return "Plug in", false
 	end
 	if bot.powered then
-		return "Power off first", false
+		return "Power off first", true
 	end
 	return (if bot.plugged then "Unplug" else "Plug in"), true
 end
@@ -189,17 +196,19 @@ local function refresh(player: Player)
 		for _, prompt in set :: any do
 			(prompt :: ProximityPrompt):SetAttribute("Active", false)
 		end
+		set.stand:SetAttribute("InstallSlot", nil)
 		updateBeam(handle.model, nil)
 		return
 	end
 	local bot = BotService.standBot(profile)
-	local action, object, active = BuildService.standPromptState(
+	local action, object, active, installSlot = BuildService.standPromptState(
 		if bot then bot.parts else nil,
 		CarryService.peek(player),
 		bot ~= nil and bot.powered
 	)
 	set.stand.ObjectText = object
 	setPrompt(set.stand, action, active)
+	set.stand:SetAttribute("InstallSlot", installSlot)
 	local plugText, plugActive = BuildService.plugPromptState(bot)
 	setPrompt(set.plug, plugText, plugActive)
 	local leverText, leverActive = BuildService.leverPromptState(bot)
@@ -451,8 +460,10 @@ local function makePrompt(
 	object: string,
 	action: string,
 	key: Enum.KeyCode,
+	gamepad: Enum.KeyCode,
 	offsetY: number,
-	screen: string?
+	screen: string?,
+	exclusivity: Enum.ProximityPromptExclusivity
 ): ProximityPrompt
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = name
@@ -462,6 +473,8 @@ local function makePrompt(
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
 	prompt.KeyboardKeyCode = key
+	prompt.GamepadKeyCode = gamepad
+	prompt.Exclusivity = exclusivity
 	prompt.UIOffset = Vector2.new(0, offsetY)
 	if screen then
 		prompt:SetAttribute("OpenUI", screen)
@@ -545,6 +558,7 @@ function BuildService.start()
 				for _, prompt in set :: any do
 					(prompt :: ProximityPrompt):SetAttribute("Active", false)
 				end
+				set.stand:SetAttribute("InstallSlot", nil)
 			end
 			updateBeam(handle.model, nil)
 		end
@@ -553,18 +567,20 @@ function BuildService.start()
 		renameLimiter:forget(player.UserId)
 	end)
 
+	local always = Enum.ProximityPromptExclusivity.AlwaysShow
+	local default = Enum.ProximityPromptExclusivity.OnePerButton
 	for _, plot in PlotService.allPlots() do
 		local stand = plot:FindFirstChild("BuildStand", true)
 		local socket = plot:FindFirstChild("WallSocket", true)
 		local lever = plot:FindFirstChild("Lever", true)
 		if stand and socket and lever and promptSets[plot] == nil then
 			local set: PromptSet = {
-				stand = makePrompt(stand, "StandPrompt", "Build stand", "Carry a part here", Enum.KeyCode.E, 0, nil),
-				deploy = makePrompt(stand, "DeployPrompt", "Bot", "Deploy", Enum.KeyCode.F, 70, "Deploy"),
-				eye = makePrompt(stand, "EyeColorPrompt", "Bot", "Eye color", Enum.KeyCode.G, 140, "EyeColor"),
-				name = makePrompt(stand, "NamePrompt", "Bot", "Name bot", Enum.KeyCode.H, 210, "Rename"),
-				plug = makePrompt(socket, "PlugPrompt", "Wall socket", "Plug in", Enum.KeyCode.E, 0, nil),
-				lever = makePrompt(lever, "PowerPrompt", "Power lever", "Power on", Enum.KeyCode.E, 0, nil),
+				stand = makePrompt(stand, "StandPrompt", "Build stand", "Carry a part here", Enum.KeyCode.E, Enum.KeyCode.ButtonX, 0, nil, always),
+				deploy = makePrompt(stand, "DeployPrompt", "Bot", "Deploy", Enum.KeyCode.F, Enum.KeyCode.ButtonY, 70, "Deploy", always),
+				eye = makePrompt(stand, "EyeColorPrompt", "Bot", "Eye color", Enum.KeyCode.R, Enum.KeyCode.ButtonL1, 140, "EyeColor", always),
+				name = makePrompt(stand, "NamePrompt", "Bot", "Name bot", Enum.KeyCode.H, Enum.KeyCode.ButtonR1, 210, "Rename", always),
+				plug = makePrompt(socket, "PlugPrompt", "Wall socket", "Plug in", Enum.KeyCode.E, Enum.KeyCode.ButtonX, 0, nil, default),
+				lever = makePrompt(lever, "PowerPrompt", "Power lever", "Power on", Enum.KeyCode.E, Enum.KeyCode.ButtonX, 0, nil, default),
 			}
 			promptSets[plot] = set
 			guarded(set.stand, stand, "Install", BuildService.install)
