@@ -199,7 +199,8 @@
    "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Body_Ollie.glb",
    "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Body_Ollie.png",
    "refine_credits": 10
-  }
+  },
+  "preview": "01a26698-4e5f-714e-9907-7ea087ba0456"
  },
  "ArmR_Ollie": {
   "preview": "01a26678-ff8b-75e0-b5bb-33a180cc51a6",
@@ -247,7 +248,8 @@
    "glb": "/home/claude/build-an-animatronic/assets/meshy/glb/Body_Bruno.glb",
    "thumb": "/home/claude/build-an-animatronic/assets/meshy/thumbs/Body_Bruno.png",
    "refine_credits": 10
-  }
+  },
+  "preview": "01a26698-6522-713a-8a9a-f79dbf4443a5"
  },
  "ArmR_Bruno": {
   "preview": "01a26679-836d-7596-9dda-ad37e9e829cc",
