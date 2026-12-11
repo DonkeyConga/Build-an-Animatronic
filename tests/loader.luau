@@ -70,6 +70,8 @@ local fakeGame: any = {
 	BindToClose = function() end,
 }
 
+Loader.game = fakeGame -- specs may set PlaceId to simulate a published place
+
 -- A minimal `task` library: spawn runs a coroutine at once, wait suspends it for good (specs
 -- never advance time), delay queues its callback for Loader.runDelayed().
 local delayed: { () -> () } = {}

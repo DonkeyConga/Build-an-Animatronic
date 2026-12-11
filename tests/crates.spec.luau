@@ -41,7 +41,24 @@ local function remote(name: string): any
 	return r
 end
 
-local world: any
+local worlds: { [string]: any } = {}
+local world: any -- the unpublished (memory-only) world, used by most cases
+
+-- A fake DataStore for the published world: UpdateAsync applies the transform at once and, while
+-- `hold` is set, suspends the calling thread (the save is "in flight") until the spec resumes it.
+local dataStore: any = { data = {}, hold = false }
+function dataStore.GetAsync()
+	return nil
+end
+function dataStore.UpdateAsync(_self: any, key: string, transform: (any) -> any)
+	local result = transform(dataStore.data[key])
+	if result ~= nil then
+		dataStore.data[key] = result
+	end
+	if dataStore.hold then
+		coroutine.yield()
+	end
+end
 
 local function part(name: string, parent: any, x: number, size: any): any
 	local p = roblox.Instance.new("Part")
@@ -52,11 +69,14 @@ local function part(name: string, parent: any, x: number, size: any): any
 	return p
 end
 
-local function build(): any
-	if world then
-		return world
+local function build(published: boolean?): any
+	local key = if published then "published" else "memory"
+	if worlds[key] then
+		return worlds[key]
 	end
 	loader.reset()
+	remotes = {}
+	loader.game.PlaceId = if published then 7 else 0
 	local workspace = roblox.Instance.new("Folder")
 	local map = roblox.Instance.new("Folder")
 	map.Name = "Map"
@@ -84,7 +104,7 @@ local function build(): any
 	})
 	loader.setService("RunService", { IsServer = function() return true end, IsStudio = function() return false end })
 	loader.setService("CollectionService", { AddTag = function() end })
-	loader.setService("DataStoreService", {})
+	loader.setService("DataStoreService", { GetDataStore = function() return dataStore end })
 	local mods: any = {
 		Config = loader.load("src/shared/Config.luau"),
 		PartCatalog = loader.load("src/shared/PartCatalog.luau"),
@@ -94,6 +114,8 @@ local function build(): any
 		Delivery = loader.load("src/server/Services/DeliveryService.luau"),
 		Carry = loader.load("src/server/Services/CarryService.luau"),
 	}
+	mods.remotes = remotes
+	mods.DataService.isMemoryOnly() -- probe now, while PlaceId is set for this world
 	mods.PlotService.init()
 	mods.Shop.start()
 	mods.Delivery.start()
@@ -104,7 +126,12 @@ local function build(): any
 	loader.setService("CollectionService", nil)
 	loader.setService("DataStoreService", nil)
 	loader.reset()
-	world = mods
+	loader.game.PlaceId = 0
+	mods.key = key
+	worlds[key] = mods
+	if not published then
+		world = mods
+	end
 	return mods
 end
 
@@ -113,6 +140,7 @@ local joined: { any } = {}
 
 -- A joined player the way Main sets one up: profile, plot, crates, carry watch.
 local function join(w: any, withPlot: boolean?): any
+	remotes = w.remotes -- each world's services registered their handlers on their own remotes
 	nextId += 1
 	local character: any = {
 		FindFirstChild = function(_self: any, name: string)
@@ -128,7 +156,7 @@ local function join(w: any, withPlot: boolean?): any
 		Character = character, CharacterRemoving = signal(), CharacterAdded = signal(),
 	}
 	w.DataService.load(player)
-	table.insert(joined, player)
+	table.insert(joined, { player = player, w = w })
 	if withPlot ~= false then
 		w.PlotService.assign(player)
 		w.Carry.watch(player)
@@ -137,21 +165,48 @@ local function join(w: any, withPlot: boolean?): any
 	return player
 end
 
+-- Runs a release on its own thread (the fake task.wait suspends threads) and starts it.
+local inflight: { thread } = {}
+local function startRelease(w: any, p: any): thread
+	local co = coroutine.create(function()
+		w.DataService.release(p)
+	end)
+	table.insert(inflight, co)
+	coroutine.resume(co)
+	return co
+end
+
 local function inCase(fn: () -> ())
 	loader.silence = true
+	loader.warnings = {}
 	local ok, err = pcall(fn)
-	-- everyone leaves, like Main's PlayerRemoving: plots are freed for the next case
-	if world then
-		for _, player in joined do
-			world.DataService.release(player)
-			world.PlotService.release(player)
+	dataStore.hold = false
+	-- finish any save a case left in flight, then everyone leaves like Main's PlayerRemoving:
+	-- plots are freed for the next case
+	for _, co in inflight do
+		while coroutine.status(co) == "suspended" do
+			coroutine.resume(co)
 		end
+	end
+	inflight = {}
+	for _, entry in joined do
+		coroutine.wrap(function()
+			entry.w.DataService.release(entry.player)
+		end)()
+		entry.w.PlotService.release(entry.player)
 	end
 	joined = {}
 	loader.silence = false
+	local failed: { string } = {}
+	for _, text in loader.warnings do
+		if string.find(text, "release hook failed", 1, true) then
+			table.insert(failed, text)
+		end
+	end
 	if not ok then
 		error(err, 0)
 	end
+	check.eq(failed, {}, "a release hook errored")
 end
 
 local function openPrompts(from: number): { any }
@@ -413,6 +468,72 @@ return {
 			p.CharacterRemoving:fire()
 			check.eq(w.Carry.peek(p), nil)
 			check.eq(profile.inventory.scrap_leg, 1)
+		end)
+	end,
+
+	["a release in flight refuses every handler that touches the profile or the hands"] = function()
+		inCase(function()
+			local w = build(true)
+			local p = join(w)
+			local profile = w.DataService.load(p)
+			check.eq(w.DataService.isMemoryOnly(), false, "published world uses the fake store")
+			profile.cash = 1000
+			profile.inventory.scrap_head = 1
+			profile.inventory.scrap_arm = 2
+			check.eq(remote("TakeFromShelf").OnServerInvoke(p, "scrap_head").ok, true)
+			local owed = #profile.crates + 1 + 2 -- crates + carried + shelf arms
+			dataStore.hold = true
+			local co = startRelease(w, p) -- hooks ran, the final save is now in flight
+			check.eq(coroutine.status(co), "suspended")
+			check.eq(w.DataService.get(p), nil, "profile is no longer handed out")
+			local inventory = total(profile)
+			check.eq(inventory, owed + 0, "carried part and crates were folded in by the hooks")
+			check.eq(remote("TakeFromShelf").OnServerInvoke(p, "scrap_arm").ok, false)
+			check.eq(remote("BuyPart").OnServerInvoke(p, "scrap_head").ok, false)
+			check.eq(remote("SellPart").OnServerInvoke(p, "scrap_arm").ok, false)
+			remote("StoreCarried").OnServerEvent:fire(p)
+			check.eq(w.Carry.give(p, "scrap_leg"), false)
+			p.CharacterRemoving:fire()
+			check.eq(total(profile), inventory, "inventory unchanged")
+			check.eq(profile.cash, 1000)
+			check.eq(w.Carry.peek(p), nil)
+			dataStore.hold = false
+			coroutine.resume(co)
+			check.eq(coroutine.status(co), "dead")
+			local saved = dataStore.data["Player_" .. p.UserId]
+			local savedTotal = 0
+			for _, n in saved.profile.inventory do
+				savedTotal += n
+			end
+			check.eq(savedTotal, owed, "nothing lost in the saved snapshot")
+		end)
+	end,
+
+	["two releases while the first save is in flight run the hooks once"] = function()
+		inCase(function()
+			local w = build(true)
+			local p = join(w)
+			local profile = w.DataService.load(p)
+			local calls = 0
+			w.DataService.onRelease(function(who: any)
+				if who == p then
+					calls += 1
+				end
+			end)
+			profile.inventory.scrap_head = 1
+			check.eq(remote("TakeFromShelf").OnServerInvoke(p, "scrap_head").ok, true)
+			dataStore.hold = true
+			local first = startRelease(w, p) -- BindToClose
+			local second = startRelease(w, p) -- PlayerRemoving
+			check.eq(coroutine.status(second), "suspended", "second waits for the first")
+			check.eq(calls, 1)
+			dataStore.hold = false
+			coroutine.resume(first)
+			coroutine.resume(second)
+			check.eq(coroutine.status(second), "dead")
+			check.eq(calls, 1, "hooks ran exactly once")
+			check.eq(total(profile), 11, "kit plus the carried part, nothing doubled")
+			check.eq(profile.inventory.scrap_head, 2, "kit head plus the carried one")
 		end)
 	end,
 }

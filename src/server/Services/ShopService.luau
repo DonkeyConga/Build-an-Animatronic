@@ -43,14 +43,8 @@ end
 
 -- Pure sell rule: one part from the inventory for its sell price (whole dollars).
 function ShopService.sell(profile: Profile, partId: string): (boolean, string?)
-	local have = profile.inventory[partId]
-	if have == nil or have < 1 then
+	if not ProfileSchema.removePart(profile, partId) then
 		return false, "You don't have that part"
-	end
-	if have == 1 then
-		profile.inventory[partId] = nil
-	else
-		profile.inventory[partId] = have - 1
 	end
 	profile.cash += math.floor(Economy.sellPrice(partId))
 	return true, nil

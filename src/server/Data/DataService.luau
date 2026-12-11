@@ -17,6 +17,7 @@ type State = {
 	loaded: boolean,
 	lockOwned: boolean,
 	saving: boolean,
+	releasing: boolean,
 	nextSave: number,
 }
 
@@ -142,9 +143,15 @@ function DataService.isMemoryOnly(): boolean
 	return memoryOnly
 end
 
+-- The live profile, or nil for an unknown player or one whose release has started. Gameplay
+-- handlers must treat nil as "gone": once the release hooks have folded the hands and crates
+-- into the profile, nothing may change it before the final save snapshot.
 function DataService.get(player: Player): Profile?
 	local state = states[player]
-	return if state then state.profile else nil
+	if state == nil or state.releasing then
+		return nil
+	end
+	return state.profile
 end
 
 -- Claims the session lock and loads the stored profile. Returns the live profile; on any
@@ -161,6 +168,7 @@ function DataService.load(player: Player): Profile
 		loaded = false,
 		lockOwned = false,
 		saving = false,
+		releasing = false,
 		-- Stagger by user id so players do not all save on the same tick.
 		nextSave = os.clock() + AUTOSAVE_SECONDS + (player.UserId % AUTOSAVE_SECONDS),
 	}
@@ -288,12 +296,21 @@ end
 
 -- Final save, clears the lock, and forgets the player. Whoever calls it (Main's PlayerRemoving
 -- handler or BindToClose), the hooks run synchronously first, before any yield, and only for
--- a player that is still tracked, so a second call is a no-op.
+-- a player that is still tracked. `releasing` is set first, so DataService.get stops handing out
+-- the profile at once. A second call (BindToClose after PlayerRemoving, or the reverse) never
+-- re-runs the hooks or writes again: it waits for the first to finish, then returns.
 function DataService.release(player: Player)
 	local state = states[player]
 	if not state then
 		return
 	end
+	if state.releasing then
+		while states[player] == state do
+			task.wait(0.1)
+		end
+		return
+	end
+	state.releasing = true
 	for _, hook in releaseHooks do
 		xpcall(hook, function(err: any)
 			warnf(`release hook failed for {player.Name}: {tostring(err)}`)

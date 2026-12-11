@@ -68,6 +68,25 @@ local function addPart(inventory: { [string]: number }, id: string, n: number)
 	inventory[id] = (inventory[id] or 0) + n
 end
 
+-- Inventory helpers shared by every service that moves parts (one place for the arithmetic).
+function ProfileSchema.addPart(profile: Profile, partId: string, n: number)
+	addPart(profile.inventory, partId, n)
+end
+
+-- Takes one part out of the inventory; false (and no change) if there is none.
+function ProfileSchema.removePart(profile: Profile, partId: string): boolean
+	local have = profile.inventory[partId]
+	if have == nil or have < 1 then
+		return false
+	end
+	if have == 1 then
+		profile.inventory[partId] = nil
+	else
+		profile.inventory[partId] = have - 1
+	end
+	return true
+end
+
 function ProfileSchema.new(): Profile
 	-- The starter kit arrives as unopened crates ("open your starter crates" is the first goal).
 	local crates: { string } = table.clone(PartCatalog.STARTER_KIT)

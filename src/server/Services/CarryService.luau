@@ -31,20 +31,6 @@ local function toast(player: Player, message: string)
 	Net.ev("Toast"):FireClient(player, message)
 end
 
--- Pure shelf rule: takes one part out of the inventory. False (and no change) if there is none.
-function CarryService.takeFromInventory(profile: Profile, partId: string): boolean
-	local have = profile.inventory[partId]
-	if have == nil or have < 1 then
-		return false
-	end
-	if have == 1 then
-		profile.inventory[partId] = nil
-	else
-		profile.inventory[partId] = have - 1
-	end
-	return true
-end
-
 function CarryService.peek(player: Player): string?
 	local hand = hands[player]
 	return if hand then hand.partId else nil
@@ -85,8 +71,8 @@ function CarryService.give(player: Player, partId: string): boolean
 		toast(player, HANDS_FULL)
 		return false
 	end
-	if PartCatalog.get(partId) == nil then
-		return false
+	if PartCatalog.get(partId) == nil or DataService.get(player) == nil then
+		return false -- unknown part, or the player is leaving (release has started)
 	end
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -129,7 +115,7 @@ function CarryService.store(player: Player): boolean
 	if partId == nil then
 		return false
 	end
-	profile.inventory[partId] = (profile.inventory[partId] or 0) + 1
+	ProfileSchema.addPart(profile, partId, 1)
 	return true
 end
 
@@ -153,11 +139,11 @@ function CarryService.handleTake(player: Player, arg: unknown): Result
 	if have == nil or have < 1 then
 		return { ok = false, reason = "You don't have that part" }
 	end
-	-- give/take-out have no yield between them, so a repeat call cannot slip in.
+	-- give and removePart have no yield between them, so a repeat call cannot slip in.
 	if not CarryService.give(player, partId) then
 		return { ok = false, reason = "You can't carry that right now" }
 	end
-	CarryService.takeFromInventory(profile, partId)
+	ProfileSchema.removePart(profile, partId)
 	return { ok = true }
 end
 
@@ -169,14 +155,6 @@ function CarryService.watch(player: Player)
 	local list: { RBXScriptConnection } = {}
 	watchers[player] = list
 	table.insert(list, player.CharacterRemoving:Connect(function()
-		CarryService.store(player)
-	end))
-	local first = true
-	table.insert(list, player.CharacterAdded:Connect(function()
-		if first then
-			first = false
-			return
-		end
 		CarryService.store(player)
 	end))
 end
