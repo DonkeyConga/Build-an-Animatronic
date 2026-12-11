@@ -103,5 +103,16 @@ return {
 		check.eq(DataPolicy.isNotAllowedError("Studio access to APIs is not allowed"), true)
 		check.eq(DataPolicy.isNotAllowedError("403: Place is not published"), true)
 		check.eq(DataPolicy.isNotAllowedError("HTTP 500 InternalServerError"), false)
+		check.eq(
+			DataPolicy.isNotAllowedError("502: API Services rejected request with error. HTTP 500 (Internal Server Error)"),
+			false
+		)
+		check.eq(DataPolicy.isNotAllowedError("104: Cannot store Dictionary in data store"), false)
+	end,
+
+	["too-new saves are detected"] = function()
+		check.eq(DataPolicy.isTooNew(2, 1), true)
+		check.eq(DataPolicy.isTooNew(1, 1), false)
+		check.eq(DataPolicy.isTooNew(nil, 1), false)
 	end,
 }

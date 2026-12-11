@@ -32,12 +32,18 @@ end
 -- Studio API access off, forbidden), so retrying is pointless.
 function DataPolicy.isNotAllowedError(message: string): boolean
 	local m = string.lower(message)
-	for _, needle in { "publish", "api", "studio", "403" } do
+	for _, needle in { "publish", "studio access to apis", "api access", "forbidden", "403" } do
 		if string.find(m, needle, 1, true) then
 			return true
 		end
 	end
 	return false
+end
+
+-- True when a stored save was written by a newer schema than this server understands;
+-- older servers must not load (and so downgrade) it.
+function DataPolicy.isTooNew(storedVersion: any, currentVersion: number): boolean
+	return type(storedVersion) == "number" and storedVersion > currentVersion
 end
 
 return DataPolicy

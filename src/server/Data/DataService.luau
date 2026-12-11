@@ -34,6 +34,7 @@ local DataService = {}
 local store: DataStore? = nil
 local memoryOnly = false
 local initialised = false
+local ready = false
 local states: { [Player]: State } = {}
 
 local function warnf(msg: string)
@@ -67,6 +68,10 @@ end
 
 local function setup()
 	if initialised then
+		-- Another caller is probing: wait for it so nobody sees a half-initialised service.
+		while not ready do
+			task.wait(0.1)
+		end
 		return
 	end
 	initialised = true
@@ -97,6 +102,8 @@ local function setup()
 		store = nil
 		warnf("DataStore unavailable: memory-only mode, nothing will be saved")
 	end
+
+	ready = true
 
 	Players.PlayerRemoving:Connect(function(player)
 		DataService.release(player)
@@ -171,18 +178,26 @@ function DataService.load(player: Player): Profile
 	local jobId = game.JobId
 	for attempt = 1, LOCK_RETRIES do
 		local blocked = false
+		local tooNew = false
 		local loadedProfile: Profile? = nil
 		local ok = withRetry(function()
 			blocked = false
+			tooNew = false
 			loadedProfile = nil
 			dataStore:UpdateAsync(keyFor(player), function(old: any)
 				blocked = false
+				tooNew = false
 				loadedProfile = nil
 				local now = os.time()
 				local record: Record = if type(old) == "table" then old else { profile = nil }
 				if DataPolicy.lockBlocks(record.lock, jobId, now) then
 					blocked = true
 					return nil -- abort: another server owns this save
+				end
+				if type(record.profile) == "table"
+					and DataPolicy.isTooNew(record.profile.version, ProfileSchema.VERSION) then
+					tooNew = true
+					return nil -- saved by a newer game version: never downgrade it
 				end
 				local profile = ProfileSchema.migrate(record.profile)
 				loadedProfile = profile
@@ -191,6 +206,10 @@ function DataService.load(player: Player): Profile
 		end)
 		if not ok then
 			break -- DataStore failing: play in memory, keep the real save untouched
+		end
+		if tooNew then
+			warnf("stored save is from a newer version; playing in memory")
+			break
 		end
 		if not blocked and loadedProfile ~= nil then
 			state.profile = loadedProfile
@@ -235,6 +254,10 @@ local function write(player: Player, state: State, release: boolean)
 			if record and DataPolicy.lockBlocks(record.lock, jobId, now) then
 				lostLock = true
 				return nil -- someone else owns it now: never overwrite
+			end
+			if record and type(record.profile) == "table"
+				and DataPolicy.isTooNew(record.profile.version, ProfileSchema.VERSION) then
+				return nil -- newer save appeared: never downgrade it
 			end
 			return {
 				lock = if release then nil else { jobId = jobId, time = now },
