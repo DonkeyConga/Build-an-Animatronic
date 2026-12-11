@@ -32,6 +32,7 @@ local Config = {
 	REBOOT_FEE_MINUTES = 2,
 
 	STARTING_CASH = 0,
+	DATASTORE_NAME = "BuildAnAnimatronic_Profiles_v1",
 	STAR_THRESHOLDS = { 350, 5000, 300000, 1500000, 3500000 },
 
 	-- Venue circuit wattage per fuse box level (level 1 is the default).

@@ -1,0 +1,90 @@
+--!strict
+local loader = require("./loader")
+local check = require("./check")
+
+local ProfileSchema = loader.load("src/server/Data/ProfileSchema.luau")
+local DataPolicy = loader.load("src/server/Data/DataPolicy.luau")
+local PartCatalog = loader.load("src/shared/PartCatalog.luau")
+local Config = loader.load("src/shared/Config.luau")
+
+return {
+	["new profile survives migrate unchanged"] = function()
+		local p = ProfileSchema.new()
+		check.eq(ProfileSchema.migrate(p), p)
+		check.eq(p.cash, Config.STARTING_CASH)
+		check.eq(p.inventory.scrap_arm, 2)
+		check.eq(p.inventory.frame_small, 1)
+		check.eq(p.fuseLevel, 1)
+		check.eq(p.goals.index, 1)
+	end,
+
+	["new profiles do not share tables"] = function()
+		local a, b = ProfileSchema.new(), ProfileSchema.new()
+		a.inventory.pip_head = 3
+		check.eq(b.inventory.pip_head, nil)
+	end,
+
+	["migrate clamps negatives and drops unknown parts"] = function()
+		local p = ProfileSchema.migrate({ cash = -5, inventory = { bogus = 2, pip_head = 2, pip_arm = -1 } })
+		check.eq(p.cash, 0)
+		check.eq(p.inventory, { pip_head = 2 })
+	end,
+
+	["migrate survives garbage"] = function()
+		check.eq(ProfileSchema.migrate(nil), ProfileSchema.new())
+		check.eq(ProfileSchema.migrate("x"), ProfileSchema.new())
+		local p = ProfileSchema.migrate({ cash = 0 / 0, lifetime = math.huge, fuseLevel = 99, bots = { 5, { id = "" } } })
+		check.eq(p.cash, Config.STARTING_CASH)
+		check.eq(p.lifetime, 0)
+		check.eq(p.fuseLevel, #Config.FUSE_LEVELS)
+		check.eq(p.bots, {})
+	end,
+
+	["migrate cleans bots and crates"] = function()
+		local p = ProfileSchema.migrate({
+			bots = {
+				{
+					id = "b1", name = "Pip", eyeColor = 99, spot = "Nowhere", plugged = true, powered = "yes",
+					parts = { Head = "pip_head", Body = "bogus", Cape = "pip_body" },
+				},
+			},
+			crates = { "pip_arm", "bogus" },
+		})
+		check.eq(p.bots[1].parts, { Head = "pip_head" })
+		check.eq(p.bots[1].spot, "Stand")
+		check.eq(p.bots[1].eyeColor, #Config.EYE_COLORS)
+		check.eq(p.bots[1].plugged, true)
+		check.eq(p.bots[1].powered, false)
+		check.eq(p.crates, { "pip_arm" })
+	end,
+
+	["leaving returns carried part and pending crates"] = function()
+		local p = ProfileSchema.new()
+		local out = ProfileSchema.reconcileOnLeave(p, "pip_head", { "pip_arm" })
+		check.eq(out.inventory.pip_head, 1)
+		check.eq(out.inventory.pip_arm, 1)
+		check.eq(p.inventory.pip_head, nil)
+		check.eq(ProfileSchema.reconcileOnLeave(p, nil, {}), p)
+	end,
+
+	["every starter kit id exists"] = function()
+		for _, id in PartCatalog.STARTER_KIT do
+			check.truthy(PartCatalog.get(id), id)
+		end
+	end,
+
+	["shouldSave refuses failed loads and memory-only"] = function()
+		check.eq(DataPolicy.shouldSave({ loaded = false, memoryOnly = false, lockOwned = true }), false)
+		check.eq(DataPolicy.shouldSave({ loaded = true, memoryOnly = true, lockOwned = true }), false)
+		check.eq(DataPolicy.shouldSave({ loaded = true, memoryOnly = false, lockOwned = false }), false)
+		check.eq(DataPolicy.shouldSave({ loaded = true, memoryOnly = false, lockOwned = true }), true)
+	end,
+
+	["lock blocks only when fresh and foreign"] = function()
+		local now = 10000
+		check.eq(DataPolicy.lockBlocks(nil, "A", now), false)
+		check.eq(DataPolicy.lockBlocks({ jobId = "A", time = now }, "A", now), false)
+		check.eq(DataPolicy.lockBlocks({ jobId = "B", time = now - 60 }, "A", now), true)
+		check.eq(DataPolicy.lockBlocks({ jobId = "B", time = now - 901 }, "A", now), false)
+	end,
+}

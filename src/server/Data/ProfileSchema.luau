@@ -1,0 +1,191 @@
+--!strict
+-- Player save schema: defaults, migration/sanitising of stored data, leave reconciliation.
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Config = require(Shared.Config)
+local PartCatalog = require(Shared.PartCatalog)
+local Types = require(Shared.Types)
+
+export type Bot = {
+	id: string,
+	name: string,
+	parts: Types.Parts,
+	eyeColor: number,
+	spot: string,
+	plugged: boolean,
+	powered: boolean,
+	glitched: boolean,
+}
+
+export type Profile = {
+	version: number,
+	cash: number,
+	lifetime: number,
+	stars: number,
+	inventory: { [string]: number },
+	bots: { Bot },
+	crates: { string },
+	pizzeria: boolean,
+	fuseLevel: number,
+	goals: { index: number },
+	lastOnline: number,
+	lastRate: number,
+}
+
+local ProfileSchema = {}
+
+ProfileSchema.VERSION = 1
+
+local SLOTS: { [string]: boolean } = {
+	Frame = true, Core = true, Motor = true, Eyes = true, Voice = true, Head = true,
+	Body = true, ArmL = true, ArmR = true, LegL = true, LegR = true, Prop = true,
+}
+
+local SPOTS: { [string]: boolean } = {
+	Stand = true, Pad1 = true, Pad2 = true, Pad3 = true, Pad4 = true,
+	Stage1 = true, Stage2 = true, Stage3 = true,
+}
+
+-- Finite, non-negative number or the fallback.
+local function nonNeg(v: any, fallback: number): number
+	if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then
+		return fallback
+	end
+	return math.max(0, v)
+end
+
+local function clampInt(v: any, lo: number, hi: number, fallback: number): number
+	if type(v) ~= "number" or v ~= v then
+		return fallback
+	end
+	return math.clamp(math.floor(v), lo, hi)
+end
+
+local function knownPart(id: any): boolean
+	return type(id) == "string" and PartCatalog.get(id) ~= nil
+end
+
+local function addPart(inventory: { [string]: number }, id: string, n: number)
+	inventory[id] = (inventory[id] or 0) + n
+end
+
+function ProfileSchema.new(): Profile
+	local inventory: { [string]: number } = {}
+	for _, id in PartCatalog.STARTER_KIT do
+		addPart(inventory, id, 1)
+	end
+	return {
+		version = ProfileSchema.VERSION,
+		cash = Config.STARTING_CASH,
+		lifetime = 0,
+		stars = 0,
+		inventory = inventory,
+		bots = {},
+		crates = {},
+		pizzeria = false,
+		fuseLevel = 1,
+		goals = { index = 1 },
+		lastOnline = 0,
+		lastRate = 0,
+	}
+end
+
+local function cleanBot(raw: any): Bot?
+	if type(raw) ~= "table" or type(raw.id) ~= "string" or raw.id == "" then
+		return nil
+	end
+	local parts: { [string]: string } = {}
+	if type(raw.parts) == "table" then
+		for slot, id in raw.parts do
+			if SLOTS[slot :: any] and knownPart(id) then
+				parts[slot :: any] = id
+			end
+		end
+	end
+	local spot = if type(raw.spot) == "string" and SPOTS[raw.spot] then raw.spot else "Stand"
+	return {
+		id = raw.id,
+		name = if type(raw.name) == "string" and raw.name ~= "" then raw.name else "Bot",
+		parts = parts :: any,
+		eyeColor = clampInt(raw.eyeColor, 1, #Config.EYE_COLORS, 1),
+		spot = spot,
+		plugged = raw.plugged == true,
+		powered = raw.powered == true,
+		glitched = raw.glitched == true,
+	}
+end
+
+-- Fills missing fields, drops unknown part ids, clamps negatives. Never errors on bad input.
+function ProfileSchema.migrate(raw: any): Profile
+	local profile = ProfileSchema.new()
+	if type(raw) ~= "table" then
+		return profile
+	end
+
+	-- Fields absent from `raw` keep the new-profile defaults.
+	if raw.cash ~= nil then
+		profile.cash = nonNeg(raw.cash, profile.cash)
+	end
+	profile.lifetime = nonNeg(raw.lifetime, 0)
+	profile.stars = clampInt(raw.stars, 0, #Config.STAR_THRESHOLDS, 0)
+	profile.lastOnline = nonNeg(raw.lastOnline, 0)
+	profile.lastRate = nonNeg(raw.lastRate, 0)
+	profile.pizzeria = raw.pizzeria == true
+	profile.fuseLevel = clampInt(raw.fuseLevel, 1, #Config.FUSE_LEVELS, 1)
+
+	if type(raw.goals) == "table" then
+		profile.goals = { index = clampInt(raw.goals.index, 1, 1000000, 1) }
+	end
+
+	if type(raw.inventory) == "table" then
+		local inventory: { [string]: number } = {}
+		for id, count in raw.inventory do
+			if knownPart(id) and type(count) == "number" and count == count then
+				local n = math.floor(math.clamp(count, 0, 1000000))
+				if n > 0 then
+					inventory[id :: any] = n
+				end
+			end
+		end
+		profile.inventory = inventory
+	end
+
+	if type(raw.bots) == "table" then
+		local bots: { Bot } = {}
+		for _, b in raw.bots do
+			local bot = cleanBot(b)
+			if bot then
+				table.insert(bots, bot)
+			end
+		end
+		profile.bots = bots
+	end
+
+	if type(raw.crates) == "table" then
+		local crates: { string } = {}
+		for _, id in raw.crates do
+			if knownPart(id) then
+				table.insert(crates, id)
+			end
+		end
+		profile.crates = crates
+	end
+
+	return profile
+end
+
+-- Called when a player leaves: the part in hand and crates still in flight go back to the
+-- inventory so nothing is lost. Returns a new profile; `profile.crates` is left as stored.
+function ProfileSchema.reconcileOnLeave(profile: Profile, carried: string?, pendingCrates: { string }): Profile
+	local out = ProfileSchema.migrate(profile)
+	if carried ~= nil and knownPart(carried) then
+		addPart(out.inventory, carried, 1)
+	end
+	for _, id in pendingCrates do
+		if knownPart(id) then
+			addPart(out.inventory, id, 1)
+		end
+	end
+	return out
+end
+
+return ProfileSchema
