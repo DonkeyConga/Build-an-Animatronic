@@ -69,10 +69,9 @@ local function addPart(inventory: { [string]: number }, id: string, n: number)
 end
 
 function ProfileSchema.new(): Profile
+	-- The starter kit arrives as unopened crates ("open your starter crates" is the first goal).
+	local crates: { string } = table.clone(PartCatalog.STARTER_KIT)
 	local inventory: { [string]: number } = {}
-	for _, id in PartCatalog.STARTER_KIT do
-		addPart(inventory, id, 1)
-	end
 	return {
 		version = ProfileSchema.VERSION,
 		cash = Config.STARTING_CASH,
@@ -80,7 +79,7 @@ function ProfileSchema.new(): Profile
 		stars = 0,
 		inventory = inventory,
 		bots = {},
-		crates = {},
+		crates = crates,
 		pizzeria = false,
 		fuseLevel = 1,
 		goals = { index = 1 },
@@ -191,6 +190,14 @@ function ProfileSchema.reconcileOnLeave(profile: Profile, carried: string?, pend
 		end
 	end
 	return out
+end
+
+-- Same as reconcileOnLeave but writes the result into the live profile table (the caller keeps
+-- its reference). Safe to call repeatedly: with nothing carried and no pending crates it is a no-op.
+function ProfileSchema.reconcileInPlace(profile: Profile, carried: string?, pendingCrates: { string })
+	local out = ProfileSchema.reconcileOnLeave(profile, carried, pendingCrates)
+	profile.inventory = out.inventory
+	profile.crates = out.crates
 end
 
 return ProfileSchema

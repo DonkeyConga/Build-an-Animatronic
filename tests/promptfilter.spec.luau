@@ -57,6 +57,7 @@ local function setup()
 		end,
 	}
 	local ownerChanged = signal()
+	local plotState = { owner = 5 }
 	local plot: any = {
 		IsA = function(_self: any, c: string)
 			return c == "Model"
@@ -65,7 +66,7 @@ local function setup()
 			if name == "PlotIndex" then
 				return 1
 			end
-			return 5
+			return plotState.owner
 		end,
 		GetAttributeChangedSignal = function()
 			return ownerChanged
@@ -79,8 +80,13 @@ local function setup()
 			IsA = function(_self: any, c: string)
 				return c == "ProximityPrompt"
 			end,
-			GetAttribute = function()
-				return nil
+			attrs = {},
+			activeChanged = signal(),
+			GetAttribute = function(self: any, name: string)
+				return self.attrs[name]
+			end,
+			GetAttributeChangedSignal = function(self: any)
+				return self.activeChanged
 			end,
 		}
 		tags[p] = {}
@@ -95,7 +101,7 @@ local function setup()
 	loader.setService("ProximityPromptService", promptService)
 	local PromptFilter = loader.load("src/client/Fx/PromptFilter.luau")
 	cached = { PromptFilter = PromptFilter, started = false, added = added, removed = removed, tagged = tagged, tags = tags,
-		ownerChanged = ownerChanged, prompt = prompt }
+		ownerChanged = ownerChanged, prompt = prompt, plotState = plotState }
 	return cached
 end
 
@@ -133,5 +139,38 @@ return {
 		p.Destroying:fire()
 		check.eq(t.ownerChanged:count(), 0)
 		check.eq(p.Destroying:count(), 0)
+	end,
+	["Active attribute and unowned plots drive Enabled"] = function()
+		local t = setup()
+		if not t.started then
+			t.started = true
+			t.PromptFilter.start()
+		end
+		local owner = t.prompt("OwnerOnly")
+		t.added.OwnerOnly:fire(owner)
+		check.eq(owner.Enabled, true)
+		owner.attrs.Active = false
+		owner.activeChanged:fire()
+		check.eq(owner.Enabled, false, "Active=false hides an owner prompt")
+		owner.attrs.Active = nil
+		owner.activeChanged:fire()
+		check.eq(owner.Enabled, true, "nil Active means active")
+
+		local visitor = t.prompt("VisitorOnly")
+		t.added.VisitorOnly:fire(visitor)
+		check.eq(visitor.Enabled, false, "owner never sees visitor prompts")
+		t.plotState.owner = 9
+		t.ownerChanged:fire()
+		check.eq(visitor.Enabled, true, "someone else's plot")
+		visitor.attrs.Active = false
+		visitor.activeChanged:fire()
+		check.eq(visitor.Enabled, false)
+		visitor.attrs.Active = nil
+		t.plotState.owner = 0
+		t.ownerChanged:fire()
+		check.eq(visitor.Enabled, false, "unowned plot hides visitor prompts")
+		t.plotState.owner = 5
+		visitor.Destroying:fire()
+		owner.Destroying:fire()
 	end,
 }

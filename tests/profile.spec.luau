@@ -12,8 +12,9 @@ return {
 		local p = ProfileSchema.new()
 		check.eq(ProfileSchema.migrate(p), p)
 		check.eq(p.cash, Config.STARTING_CASH)
-		check.eq(p.inventory.scrap_arm, 2)
-		check.eq(p.inventory.frame_small, 1)
+		check.eq(p.inventory, {})
+		check.eq(#p.crates, 10)
+		check.eq(p.crates, PartCatalog.STARTER_KIT)
 		check.eq(p.fuseLevel, 1)
 		check.eq(p.goals.index, 1)
 	end,
@@ -22,6 +23,9 @@ return {
 		local a, b = ProfileSchema.new(), ProfileSchema.new()
 		a.inventory.pip_head = 3
 		check.eq(b.inventory.pip_head, nil)
+		table.remove(a.crates)
+		check.eq(#b.crates, 10)
+		check.eq(#PartCatalog.STARTER_KIT, 10)
 	end,
 
 	["migrate clamps negatives and drops unknown parts"] = function()
@@ -65,6 +69,21 @@ return {
 		check.eq(out.inventory.pip_arm, 1)
 		check.eq(p.inventory.pip_head, nil)
 		check.eq(ProfileSchema.reconcileOnLeave(p, nil, {}), p)
+	end,
+
+	["reconcileInPlace keeps the live table and is idempotent"] = function()
+		local p = ProfileSchema.new()
+		local live = p
+		local pending = table.clone(p.crates)
+		ProfileSchema.reconcileInPlace(p, "pip_head", pending)
+		check.truthy(live == p)
+		check.eq(p.crates, {})
+		check.eq(p.inventory.pip_head, 1)
+		check.eq(p.inventory.scrap_arm, 2)
+		check.eq(p.inventory.frame_small, 1)
+		local before = ProfileSchema.migrate(p)
+		ProfileSchema.reconcileInPlace(p, nil, {})
+		check.eq(p, before)
 	end,
 
 	["every starter kit id exists"] = function()

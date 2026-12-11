@@ -93,6 +93,18 @@ function PlotService.assign(player: Player): PlotHandle?
 	return nil
 end
 
+-- Every plot model, owned or not (copy; index order).
+function PlotService.allPlots(): { Model }
+	local out: { Model } = {}
+	for index = 1, PLOT_COUNT do
+		local model = plots[index]
+		if model then
+			table.insert(out, model)
+		end
+	end
+	return out
+end
+
 function PlotService.get(player: Player): PlotHandle?
 	return byPlayer[player]
 end
@@ -106,6 +118,41 @@ function PlotService.release(player: Player)
 	byIndex[handle.index] = nil
 	handle.model:SetAttribute("OwnerUserId", 0)
 	setSign(handle.model, FREE_TEXT)
+end
+
+-- The plot model an instance sits in (walks up to the Model carrying PlotIndex), or nil.
+local function plotModelOf(instance: Instance): Model?
+	local current: Instance? = instance
+	while current do
+		if current:IsA("Model") and current:GetAttribute("PlotIndex") ~= nil then
+			return current
+		end
+		current = current.Parent
+	end
+	return nil
+end
+
+-- The player who currently owns the plot containing `instance`; nil for unowned plots or
+-- instances outside every plot. Server-side truth: use it in every handler, never trust the client.
+function PlotService.ownerOf(instance: Instance): Player?
+	local model = plotModelOf(instance)
+	if model == nil then
+		return nil
+	end
+	local userId = model:GetAttribute("OwnerUserId")
+	if type(userId) ~= "number" or userId == 0 then
+		return nil
+	end
+	for player in byPlayer do
+		if player.UserId == userId then
+			return player
+		end
+	end
+	return nil
+end
+
+function PlotService.owns(player: Player, instance: Instance): boolean
+	return PlotService.ownerOf(instance) == player
 end
 
 -- Spec 5.1: the sign shows the owner, stars and bot count.

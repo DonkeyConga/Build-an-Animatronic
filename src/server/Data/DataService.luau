@@ -1,8 +1,7 @@
 --!strict
 -- Persistence for player profiles: session-locked UpdateAsync saves, retry with backoff,
--- autosave, save on leave and in BindToClose. Gameplay code only touches the in-memory profile.
+-- autosave, save on leave (Main calls release from PlayerRemoving) and in BindToClose. Gameplay code only touches the in-memory profile.
 -- Memory-only mode (no DataStore access) or a failed load means nothing is ever written.
-local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local DataStoreService = game:GetService("DataStoreService")
 
@@ -36,6 +35,7 @@ local memoryOnly = false
 local initialised = false
 local ready = false
 local states: { [Player]: State } = {}
+local releaseHooks: { (Player, Profile) -> () } = {}
 
 local function warnf(msg: string)
 	warn("[DataService] " .. msg)
@@ -104,10 +104,6 @@ local function setup()
 	end
 
 	ready = true
-
-	Players.PlayerRemoving:Connect(function(player)
-		DataService.release(player)
-	end)
 
 	game:BindToClose(function()
 		local pending = 0
@@ -283,11 +279,25 @@ function DataService.save(player: Player)
 	end
 end
 
--- Final save, clears the lock, and forgets the player.
+-- Registers a hook run at the very top of release, before the final save, so services can fold
+-- transient state (the carried part, undelivered crates) into the live profile. Hooks must not
+-- yield and must be idempotent; a hook that errors is skipped and never blocks the save.
+function DataService.onRelease(hook: (Player, Profile) -> ())
+	table.insert(releaseHooks, hook)
+end
+
+-- Final save, clears the lock, and forgets the player. Whoever calls it (Main's PlayerRemoving
+-- handler or BindToClose), the hooks run synchronously first, before any yield, and only for
+-- a player that is still tracked, so a second call is a no-op.
 function DataService.release(player: Player)
 	local state = states[player]
 	if not state then
 		return
+	end
+	for _, hook in releaseHooks do
+		xpcall(hook, function(err: any)
+			warnf(`release hook failed for {player.Name}: {tostring(err)}`)
+		end, player, state.profile)
 	end
 	while state.saving do -- let an in-flight autosave finish so the final save is not skipped
 		task.wait(0.1)

@@ -28,14 +28,25 @@ end
 
 local loadFile: (path: string) -> any
 
--- A stand-in for a Roblox container; indexing yields child markers or the parent.
-local function folderProxy(dir: string): any
+-- A stand-in for a Roblox container; indexing yields child markers or the parent. A marker
+-- (a module reference) can itself be indexed to reach a module in a subfolder.
+local folderProxy: (dir: string) -> any
+
+local function marker(dir: string, name: string): any
+	return setmetatable({ __dir = dir, __name = name }, {
+		__index = function(_, child: string)
+			return marker(dir .. "/" .. name, child)
+		end,
+	})
+end
+
+folderProxy = function(dir: string): any
 	return setmetatable({}, {
 		__index = function(_, name: string)
 			if name == "Parent" then
 				return folderProxy(parentDir(dir))
 			end
-			return { __dir = dir, __name = name }
+			return marker(dir, name)
 		end,
 	})
 end
@@ -44,8 +55,85 @@ end
 local services: { [string]: any } = {}
 
 local fakeGame: any = {
+	PlaceId = 0, -- unpublished: DataService runs memory-only
+	JobId = "test-job",
 	GetService = function(_self: any, name: string)
-		return services[name] or { Shared = folderProxy(SHARED_DIR) }
+		local service = services[name]
+		if service ~= nil then
+			if type(service) == "table" and service.Shared == nil then
+				service.Shared = folderProxy(SHARED_DIR)
+			end
+			return service
+		end
+		return { Shared = folderProxy(SHARED_DIR) }
+	end,
+	BindToClose = function() end,
+}
+
+-- A minimal `task` library: spawn runs a coroutine at once, wait suspends it for good (specs
+-- never advance time), delay queues its callback for Loader.runDelayed().
+local delayed: { () -> () } = {}
+local fakeTask: any = {
+	spawn = function(fn: any, ...: any)
+		local co = coroutine.create(fn)
+		local ok, err = coroutine.resume(co, ...)
+		if not ok then
+			error(err, 0)
+		end
+		return co
+	end,
+	wait = function()
+		coroutine.yield()
+		return 0
+	end,
+	delay = function(_seconds: number, fn: () -> ())
+		table.insert(delayed, fn)
+	end,
+}
+
+-- Specs may silence module warnings (captured into Loader.warnings) while they run.
+Loader.silence = false
+Loader.warnings = {} :: { string }
+
+-- ProximityPrompts are fakes (Lune's Instances have no events): every one a module creates is
+-- recorded in Loader.prompts and exposes Triggered:Connect plus Loader.fire(prompt, player).
+Loader.prompts = {} :: { any }
+
+local function fakeSignal(): any
+	local handlers: { (...any) -> () } = {}
+	local sig: any = { handlers = handlers }
+	function sig.Connect(_self: any, fn: (...any) -> ())
+		table.insert(handlers, fn)
+		return { Disconnect = function() end }
+	end
+	return sig
+end
+
+function Loader.fire(prompt: any, ...: any)
+	for _, fn in prompt.Triggered.handlers do
+		fn(...)
+	end
+end
+
+local fakeInstance: any = {
+	new = function(class: string)
+		if class == "ProximityPrompt" then
+			local attrs: { [string]: any } = {}
+			local prompt: any = {
+				ClassName = class,
+				Triggered = fakeSignal(),
+				attrs = attrs,
+				SetAttribute = function(_self: any, name: string, value: any)
+					attrs[name] = value
+				end,
+				GetAttribute = function(_self: any, name: string)
+					return attrs[name]
+				end,
+			}
+			table.insert(Loader.prompts, prompt)
+			return prompt
+		end
+		return roblox.Instance.new(class :: any)
 	end,
 }
 
@@ -55,12 +143,20 @@ local function makeEnv(path: string): { [string]: any }
 		pcall = pcall, select = select, setmetatable = setmetatable, getmetatable = getmetatable,
 		tonumber = tonumber, tostring = tostring, type = type, typeof = typeof, unpack = table.unpack,
 		rawget = rawget, rawset = rawset, rawequal = rawequal, xpcall = xpcall,
-		print = print, warn = warn,
+		print = print,
+		warn = function(...: any)
+			if Loader.silence then
+				table.insert(Loader.warnings, table.concat({ ... }, " "))
+			else
+				warn(...)
+			end
+		end,
 		math = math, string = string, table = table, os = os, bit32 = bit32,
 		utf8 = utf8, coroutine = coroutine, buffer = buffer,
 		Vector3 = roblox.Vector3, CFrame = roblox.CFrame, Color3 = roblox.Color3,
-		Enum = roblox.Enum, Instance = roblox.Instance, UDim2 = roblox.UDim2,
+		Enum = roblox.Enum, Instance = fakeInstance, UDim2 = roblox.UDim2,
 		game = fakeGame,
+		task = fakeTask,
 		script = { Parent = folderProxy(parentDir(path)) },
 	}
 	env.require = function(target: any)
@@ -87,6 +183,20 @@ end
 
 function Loader.setService(name: string, service: any?)
 	services[name] = service
+end
+
+-- Runs (and clears) every callback queued by task.delay.
+function Loader.runDelayed()
+	local list = delayed
+	delayed = {}
+	for _, fn in list do
+		fn()
+	end
+end
+
+-- Forgets every loaded module so the next load sees freshly set fake services.
+function Loader.reset()
+	cache = {}
 end
 
 function Loader.load(path: string): any

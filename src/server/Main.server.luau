@@ -1,6 +1,6 @@
 --!strict
 -- THE server entry point: create remotes, require services, init all, start all, then
--- handle players. DataService hooks PlayerRemoving and BindToClose itself, so Main only loads.
+-- handle players. DataService hooks BindToClose itself; Main owns the PlayerRemoving teardown.
 local Players = game:GetService("Players")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -14,12 +14,17 @@ PartVisuals.init()
 local Services = script.Parent.Services
 local PlotService = require(Services.PlotService)
 local GoalService = require(Services.GoalService)
--- Tasks 10-13 add their services here, in this order:
--- ShopService, DeliveryService, CarryService, BuildService, BotService,
--- EconomyService, NightService, VisitService
+local ShopService = require(Services.ShopService)
+local DeliveryService = require(Services.DeliveryService)
+local CarryService = require(Services.CarryService)
+-- Tasks 11-13 add their services here, in this order:
+-- BuildService, BotService, EconomyService, NightService, VisitService
 local ordered: { { init: () -> (), start: () -> () } } = {
 	PlotService,
 	GoalService,
+	ShopService,
+	DeliveryService,
+	CarryService,
 }
 
 for _, service in ordered do
@@ -48,6 +53,8 @@ local function onPlayerAdded(player: Player)
 	local handle = PlotService.assign(player) -- nil only if all plots are taken (cannot happen at MaxPlayers 6)
 	if handle then
 		PlotService.updateSign(player, profile.stars, #profile.bots)
+		CarryService.watch(player)
+		DeliveryService.load(player) -- a visible crate for every profile.crates entry
 	end
 	player.CharacterAdded:Connect(function(character)
 		teleportToSpawn(player, character)
@@ -62,6 +69,10 @@ for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
 
+-- One ordered teardown (R23/R23a). DataService.release runs every onRelease hook (carried part,
+-- undelivered crates, later bot despawn) synchronously before it yields, then saves in its own
+-- thread; the plot is freed last so a new owner never inherits the old owner's crates or bots.
 Players.PlayerRemoving:Connect(function(player)
+	task.spawn(DataService.release, player)
 	PlotService.release(player)
 end)

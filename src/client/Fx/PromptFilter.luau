@@ -1,6 +1,9 @@
 --!strict
--- Shows OwnerOnly prompts to the plot owner and VisitorOnly prompts to everyone else, and
--- forwards prompts with an OpenUI attribute to the UI through Hooks.openUI.
+-- Shows OwnerOnly prompts to the plot owner and VisitorOnly prompts to everyone else (never on
+-- an unowned plot), and forwards prompts with an OpenUI attribute to the UI through Hooks.openUI.
+-- Cosmetic only: servers re-check ownership on every Triggered. Services never write Enabled on
+-- tagged prompts; they set the boolean attribute Active (nil = true) and this module combines it
+-- with the ownership rule.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 
@@ -44,7 +47,13 @@ local function attach(prompt: Instance)
 	local plot = plotOf(prompt)
 	local function refresh()
 		local ownerOnly = CollectionService:HasTag(prompt, "OwnerOnly")
-		prompt.Enabled = if ownerOnly then isOwner(plot) else not isOwner(plot)
+		local ownerRule: boolean
+		if ownerOnly then
+			ownerRule = isOwner(plot)
+		else
+			ownerRule = not isOwner(plot) and (plot == nil or plot:GetAttribute("OwnerUserId") ~= 0)
+		end
+		prompt.Enabled = prompt:GetAttribute("Active") ~= false and ownerRule
 	end
 	refresh()
 	local list: { RBXScriptConnection } = {}
@@ -52,6 +61,7 @@ local function attach(prompt: Instance)
 	if plot then
 		table.insert(list, plot:GetAttributeChangedSignal("OwnerUserId"):Connect(refresh))
 	end
+	table.insert(list, prompt:GetAttributeChangedSignal("Active"):Connect(refresh))
 	table.insert(list, prompt.Destroying:Connect(function()
 		detach(prompt)
 	end))
