@@ -55,7 +55,7 @@ add({ id = "voice_stadium", name = "Stadium Box", kind = "Voice", price = 12000,
 -- Costumes: scrap (starter, cheap) then characters. Per piece: head, body, arm, leg.
 local COSTUMES: { { id: string, name: string, size: Size, stars: number, price: number, sp: number, watts: number, character: string? } } = {
 	{ id = "scrap", name = "Scrap", size = "Small", stars = 0, price = 0, sp = 1, watts = 5, character = nil },
-	{ id = "pip", name = "Pip", size = "Small", stars = 0, price = 40, sp = 3, watts = 8, character = "pip" },
+	{ id = "pip", name = "Pip", size = "Small", stars = 0, price = 40, sp = 6, watts = 8, character = "pip" },
 	{ id = "tinker", name = "Tinker", size = "Small", stars = 1, price = 120, sp = 6, watts = 10, character = "tinker" },
 	{ id = "bramble", name = "Bramble", size = "Standard", stars = 1, price = 300, sp = 10, watts = 20, character = "bramble" },
 	{ id = "lulu", name = "Lulu", size = "Standard", stars = 2, price = 800, sp = 16, watts = 25, character = "lulu" },

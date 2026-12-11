@@ -9,6 +9,8 @@ local Config = {
 
 	SIZE_SCALE = { Small = 0.75, Standard = 1.0, Giant = 1.5 },
 
+	-- Cash per minute per Showpower point on a stage spot (pads pay PAD_RATE of this).
+	STAGE_RATE_PER_SP = 20,
 	PAD_RATE = 0.25,
 	NIGHT_INCOME_MULT = 0.5,
 	SET_BONUS = 1.5,
