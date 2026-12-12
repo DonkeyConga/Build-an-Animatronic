@@ -124,6 +124,11 @@ return {
 		end
 		check.truthy(dipped)
 	end,
+	["stage bots dance by day only"] = function()
+		check.eq(FxMath.danceAllowed("Day"), true)
+		check.eq(FxMath.danceAllowed(nil), true)
+		check.eq(FxMath.danceAllowed("Night"), false)
+	end,
 	["night dims, day does not"] = function()
 		check.eq(FxMath.nightLevel("Day"), 1)
 		check.eq(FxMath.nightLevel(nil), 1)

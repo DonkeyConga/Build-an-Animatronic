@@ -18,7 +18,7 @@ function Plots.each(fn: (Model) -> ())
 		end
 		local function consider(child: Instance)
 			if child:IsA("Model") and child:GetAttribute("PlotIndex") ~= nil then
-				fn(child)
+				task.spawn(fn, child) -- independent: one plot's WaitForChild must not stall the rest
 			end
 		end
 		for _, child in folder:GetChildren() do

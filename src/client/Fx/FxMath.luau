@@ -128,6 +128,11 @@ function FxMath.flickerFactor(elapsed: number): number
 	return 1
 end
 
+-- Stage bots perform by day; at night they rest in the idle pose (spec 5.6).
+function FxMath.danceAllowed(phase: string?): boolean
+	return phase ~= "Night"
+end
+
 -- Base multiplier of the hall lights for the phase.
 function FxMath.nightLevel(phase: string?): number
 	if phase == "Night" then

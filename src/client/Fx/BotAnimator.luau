@@ -10,6 +10,7 @@
 -- Models are rebuilt by the server on every change, so an entry lives exactly as long as its
 -- model sits in the plot's Bots folder.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage").Shared
@@ -77,6 +78,7 @@ local heartbeat: RBXScriptConnection? = nil
 local sinceClassify = 0
 local cameraPosition = Vector3.zero
 local targetPart: BasePart? = nil
+local danceAllowed = true
 
 -- ---------------------------------------------------------------- setup
 
@@ -221,6 +223,8 @@ local function onStage(info: PlotInfo, position: Vector3): boolean
 end
 
 local function refreshWorld()
+	local phase = ReplicatedStorage:GetAttribute("Phase")
+	danceAllowed = FxMath.danceAllowed(if type(phase) == "string" then phase else nil)
 	local camera = Workspace.CurrentCamera
 	if camera then
 		cameraPosition = camera.CFrame.Position
@@ -240,7 +244,7 @@ local function classify(entry: Entry)
 	if wandering then
 		mode = MODE_WANDER
 	elseif powered then
-		if model:GetAttribute("Performing") == true or onStage(entry.plot, rootPosition) then
+		if danceAllowed and (model:GetAttribute("Performing") == true or onStage(entry.plot, rootPosition)) then
 			mode = MODE_DANCE
 		else
 			mode = MODE_IDLE
