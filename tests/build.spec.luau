@@ -8,10 +8,8 @@ local loader = require("./loader")
 local check = require("./check")
 
 local function signal(): any
-	local handlers: { (...any) -> () } = {}
 	local sig: any = {}
-	function sig.Connect(_self: any, fn: (...any) -> ())
-		table.insert(handlers, fn)
+	function sig.Connect(_self: any, _fn: (...any) -> ())
 		return { Disconnect = function() end }
 	end
 	return sig

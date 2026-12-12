@@ -673,7 +673,7 @@ function EconomyService.start()
 		EconomyService.ensureBarrier(handle.model, true) -- the next owner starts behind the Barrier
 	end)
 	BotService.onChange(onBotsChanged)
-	BotService.onBuilt(function(player: Player, bot: Bot, model: Model)
+	BotService.onBuilt(function(_player: Player, bot: Bot, model: Model)
 		setPlate(bot, model, EconomyService.isNight())
 	end)
 	CarryService.onChanged(markDirty)

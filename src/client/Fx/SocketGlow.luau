@@ -17,7 +17,6 @@ local GLOW_COLOR = Color3.fromRGB(80, 230, 210)
 local PULSE = TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
 local STAND_RADIUS = 5
 local SOCKET_COUNT = 4
-local WAIT_SECONDS = 10
 
 -- Slot -> the skeleton part its parts hang from, and the offset (Standard studs) to the slot's middle.
 local SLOT_PIVOT: { [string]: string } = {

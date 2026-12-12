@@ -377,7 +377,6 @@ local busyUntil = 10 * STARTER_PART_SECONDS + DEPLOY_SECONDS
 local pending: { { at: number, c: Candidate } } = {}
 local pendingStarter = true
 local cache: { Candidate }? = nil
-local nightHandled = -1
 local prevPhase = "Day"
 
 local function hasPipSet(): boolean
@@ -397,7 +396,6 @@ local function hasPipSet(): boolean
 end
 
 local function income(dt: number, isNight: boolean)
-	local stage, pads = spotCounts(S.pizzeria)
 	local perMin = 0
 	for _, b in S.bots do
 		if b.spot and b.wanderUntil <= t then

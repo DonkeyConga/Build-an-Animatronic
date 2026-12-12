@@ -6,7 +6,6 @@
 local CollectionService = game:GetService("CollectionService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
-local Net = require(Shared.Net)
 local PartCatalog = require(Shared.PartCatalog)
 local Validate = require(Shared.Validate)
 
@@ -72,10 +71,6 @@ function DeliveryService.slotCell(i: number): (number, number, number)
 	local layer = (i - 1) // PER_LAYER
 	local rem = (i - 1) % PER_LAYER
 	return rem % COLUMNS, rem // COLUMNS, layer
-end
-
-local function toast(player: Player, message: string)
-	Net.ev("Toast"):FireClient(player, message)
 end
 
 function DeliveryService.accepting(player: Player): boolean

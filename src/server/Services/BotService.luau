@@ -296,7 +296,7 @@ local function moveModel(botId: string, model: Model, target: CFrame)
 	end
 end
 
-local function addBringBack(player: Player, bot: Bot, model: Model)
+local function addBringBack(_player: Player, bot: Bot, model: Model)
 	local anchor = model:FindFirstChild("Torso") or model.PrimaryPart
 	if anchor == nil or not anchor:IsA("BasePart") then
 		return

@@ -181,7 +181,7 @@ function CarryService.start()
 	Net.fn("TakeFromShelf").OnServerInvoke = function(player: Player, arg: unknown): any
 		return CarryService.handleTake(player, arg)
 	end
-	Net.ev("StoreCarried").OnServerEvent:Connect(function(player: Player, ...: unknown)
+	Net.ev("StoreCarried").OnServerEvent:Connect(function(player: Player)
 		if limiter:allow(player.UserId, "StoreCarried") then
 			CarryService.store(player) -- takes no arguments; anything sent is ignored
 		end

@@ -42,7 +42,6 @@ local function remote(name: string): any
 end
 
 local worlds: { [string]: any } = {}
-local world: any -- the unpublished (memory-only) world, used by most cases
 
 -- A fake DataStore for the published world: UpdateAsync applies the transform at once and, while
 -- `hold` is set, suspends the calling thread (the save is "in flight") until the spec resumes it.
@@ -129,9 +128,6 @@ local function build(published: boolean?): any
 	loader.game.PlaceId = 0
 	mods.key = key
 	worlds[key] = mods
-	if not published then
-		world = mods
-	end
 	return mods
 end
 

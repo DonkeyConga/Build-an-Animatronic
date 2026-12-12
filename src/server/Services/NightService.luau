@@ -358,7 +358,7 @@ local function removeReboot(botId: string)
 	end
 end
 
-local function ensureReboot(player: Player, bot: Bot, model: Model)
+local function ensureReboot(_player: Player, bot: Bot, model: Model)
 	removeReboot(bot.id)
 	local anchor = anchorOf(model)
 	if anchor == nil then
