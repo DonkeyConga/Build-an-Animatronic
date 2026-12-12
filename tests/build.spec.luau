@@ -18,6 +18,7 @@ local function signal(): any
 end
 
 local toasts: { string } = {}
+local broadcasts: { any } = {}
 local remotes: { [string]: any } = {}
 
 local function remote(name: string): any
@@ -31,6 +32,9 @@ local function remote(name: string): any
 				if type(payload) == "string" then
 					table.insert(toasts, payload)
 				end
+			end,
+			FireAllClients = function(_self: any, payload: any)
+				table.insert(broadcasts, payload)
 			end,
 			OnServerEvent = signal(),
 		}
@@ -213,6 +217,7 @@ local function inCase(fn: () -> ())
 	loader.silence = true
 	loader.warnings = {}
 	toasts = {}
+	broadcasts = {}
 	goals = {}
 	filter.fail = false
 	filter.hold = false
@@ -620,6 +625,9 @@ return {
 			profile.fuseLevel = 2 -- 900W
 			check.eq(w.Build.togglePower(p).ok, true)
 			check.eq(standOf(w, p).powered, true)
+			check.eq(#broadcasts, 1, "boot Fx goes to every client so visitors see it too")
+			check.eq(broadcasts[1].kind, "boot")
+			check.eq(broadcasts[1].botId, "x")
 			check.eq(w.Bot.circuitDraw(p), 490 + w.BotRules.powerDraw(STARTER))
 			check.eq(goals[1].event, "powered_on")
 			check.eq(#goals, 1, "a scrap set is no character set")

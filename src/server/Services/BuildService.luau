@@ -362,7 +362,7 @@ function BuildService.togglePower(player: Player): Result
 	if model then
 		model:SetAttribute("Powered", true)
 	end
-	Net.ev("Fx"):FireClient(player, { kind = "boot", botId = bot.id })
+	Net.ev("Fx"):FireAllClients({ kind = "boot", botId = bot.id })
 	refresh(player)
 	BotService.touch(player)
 	BotService.notify(player, "powered_on", nil)
