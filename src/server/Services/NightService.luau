@@ -142,10 +142,8 @@ NightService.world = {
 				changed:Disconnect()
 				value:Destroy()
 			end
-			tween.Completed:Once(function()
-				if model.Parent ~= nil then
-					BotService.world.place(model, target)
-				end
+			tween.Completed:Once(function(state: Enum.PlaybackState)
+				NightService.settleMove(state, model, target)
 				finish()
 			end)
 			cancel = function()
@@ -162,6 +160,14 @@ NightService.world = {
 }
 
 -- ---------------------------------------------------------------- pure rules
+
+-- A tween's Completed also fires when it is cancelled; only a real finish puts the model on
+-- its target (a cancelled walk must leave the bot wherever dawn or Reset just sent it).
+function NightService.settleMove(state: Enum.PlaybackState, model: Model, target: CFrame)
+	if state == Enum.PlaybackState.Completed and model.Parent ~= nil then
+		BotService.world.place(model, target)
+	end
+end
 
 -- Is a world point inside the floor part's footprint (Y ignored)?
 function NightService.insideFloor(point: Vector3, floorCf: CFrame, size: Vector3): boolean
@@ -293,7 +299,6 @@ local function addPrompt(
 	prompt.RequiresLineOfSight = false
 	prompt.KeyboardKeyCode = key
 	prompt.GamepadKeyCode = pad
-	prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
 	prompt.Parent = anchor
 	CollectionService:AddTag(prompt, "OwnerOnly")
 	return prompt
@@ -463,6 +468,24 @@ end
 
 -- ---------------------------------------------------------------- night and dawn
 
+local function nightFor(player: Player, now: number, rng: Rng)
+	local profile = DataService.get(player)
+	local handle = PlotService.get(player)
+	if profile == nil or handle == nil then
+		return
+	end
+	local started = 0
+	for _, bot in NightService.pickWanderers(profile.bots, rng, Config.WANDER_CHANCE, Config.MAX_WANDERERS) do
+		if startWander(player, handle.model, bot, now) then
+			started += 1
+		end
+	end
+	if started > 0 then
+		toast(player, if started == 1 then "A bot is wandering. Reset it before dawn!" else `{started} bots are wandering. Reset them before dawn!`)
+		EconomyService.refresh(player)
+	end
+end
+
 -- Night falls: every owner present now rolls for their deployed, powered bots. Players who join
 -- later in the night are not affected until the next night.
 function NightService.startNight()
@@ -473,21 +496,9 @@ function NightService.startNight()
 	local now = NightService.world.now()
 	local rng = rngOrError()
 	for _, player in NightService.world.owners() do
-		local profile = DataService.get(player)
-		local handle = PlotService.get(player)
-		if profile == nil or handle == nil then
-			continue
-		end
-		local started = 0
-		for _, bot in NightService.pickWanderers(profile.bots, rng, Config.WANDER_CHANCE, Config.MAX_WANDERERS) do
-			if startWander(player, handle.model, bot, now) then
-				started += 1
-			end
-		end
-		if started > 0 then
-			toast(player, if started == 1 then "A bot is wandering. Reset it before dawn!" else `{started} bots are wandering. Reset them before dawn!`)
-			EconomyService.refresh(player)
-		end
+		xpcall(nightFor, function(err: any)
+			warn("[NightService] night start failed: " .. tostring(err))
+		end, player, now, rng)
 	end
 end
 

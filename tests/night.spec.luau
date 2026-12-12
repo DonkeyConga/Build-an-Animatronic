@@ -56,6 +56,8 @@ end
 local clock = { now = 100 }
 local attributes: { [string]: any } = {}
 local poses: { [any]: any } = {}
+local moveMode = "instant"
+local pendingMoves: { any } = {}
 local moves: { { model: any, target: any, seconds: number, cancelled: boolean } } = {}
 local clockHours: { number } = {}
 local phases: { { phase: string, left: number } } = {}
@@ -174,9 +176,36 @@ local function build(): any
 	mods.N.world.move = function(model: any, target: any, seconds: number): () -> ()
 		local move = { model = model, target = target, seconds = seconds, cancelled = false }
 		table.insert(moves, move)
-		poses[model] = target
+		if moveMode == "instant" then
+			poses[model] = target
+			return function()
+				move.cancelled = true
+			end
+		end
+		-- Roblox fires Tween.Completed on completion AND on Cancel (state Cancelled), through the
+		-- same settle step the real tween uses. "immediate" fires it inside Cancel, "deferred"
+		-- later (flushMoves), like Deferred signals.
+		table.insert(pendingMoves, move)
 		return function()
+			if move.cancelled or move.done then
+				return
+			end
 			move.cancelled = true
+			if moveMode == "immediate" then
+				mods.N.settleMove(roblox.Enum.PlaybackState.Cancelled, model, target)
+			end
+		end
+	end
+	mods.flushMoves = function()
+		local list = pendingMoves
+		pendingMoves = {}
+		for _, move in list do
+			if move.done then
+				continue
+			end
+			move.done = true
+			local state = if move.cancelled then roblox.Enum.PlaybackState.Cancelled else roblox.Enum.PlaybackState.Completed
+			mods.N.settleMove(state, move.model, move.target)
 		end
 	end
 	mods.E.start()
@@ -263,6 +292,8 @@ local function inCase(fn: () -> ())
 	loader.warnings = {}
 	events = {}
 	moves = {}
+	pendingMoves = {}
+	moveMode = "instant"
 	poses = {}
 	clockHours = {}
 	phases = {}
@@ -758,6 +789,70 @@ return {
 			for _, bot in profile.bots do
 				check.eq(bot.glitched, true)
 			end
+		end)
+	end,
+
+	["a cancelled walk never drags the bot back: dawn snap home survives the late Completed"] = function()
+		inCase(function()
+			local w = build()
+			local player = join(w, { record("a", "Pad1", true) })
+			moveMode = "deferred"
+			nightFalls(w)
+			check.truthy(w.N.isWandering("a"))
+			local model = w.Bot.modelFor("a")
+			local walkTarget = moves[1].target
+			dawnBreaks(w)
+			check.eq(poses[model].Position.X, #"Pad1", "snapped home at dawn")
+			w.flushMoves() -- the cancelled walk's Completed fires after the snap
+			check.eq(poses[model].Position.X, #"Pad1", "still home")
+			check.truthy(poses[model].Position.X ~= walkTarget.Position.X)
+			check.eq(w.DataService.get(player).bots[1].glitched, true)
+		end)
+	end,
+
+	["a cancelled walk never pops the bot forward: Reset mid-walk"] = function()
+		inCase(function()
+			local w = build()
+			local player = join(w, { record("a", "Pad1", true) })
+			moveMode = "immediate"
+			nightFalls(w)
+			local model = w.Bot.modelFor("a")
+			local start = poses[model]
+			local walkTarget = moves[1].target
+			check.truthy(w.N.reset(player, "a").ok)
+			check.truthy(poses[model] ~= walkTarget, "cancel did not place the bot at the walk's end")
+			check.eq(poses[model], start, "bot is where it was when Reset cancelled the walk")
+			w.flushMoves()
+			check.eq(poses[model].Position.X, #"Pad1", "then it glides home")
+		end)
+	end,
+
+	["startNight: one owner throwing does not stop the next owner's bots wandering"] = function()
+		inCase(function()
+			local w = build()
+			loader.silence = true
+			loader.warnings = {}
+			local first = join(w, { record("a", "Pad1", true) })
+			local second = join(w, { record("b", "Pad1", true) })
+			local real = w.N.world.waypoints
+			w.N.world.waypoints = function(plot: any): any
+				if plot == plotOf(w, first) then
+					error("boom")
+				end
+				return real(plot)
+			end
+			nightFalls(w)
+			check.truthy(w.N.isWandering("b"), "the second owner still wanders")
+			check.eq(w.N.wandererCount(second), 1)
+			local warned = false
+			for _, text in loader.warnings do
+				if string.find(text, "night start failed", 1, true) then
+					warned = true
+				end
+			end
+			check.truthy(warned, "the failure was warned about")
+			loader.warnings = {}
+			w.N.world.waypoints = real
 		end)
 	end,
 
