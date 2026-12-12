@@ -75,6 +75,9 @@ Loader.game = fakeGame -- specs may set PlaceId to simulate a published place
 -- A minimal `task` library: spawn runs a coroutine at once, wait suspends it for good (specs
 -- never advance time), delay queues its callback for Loader.runDelayed().
 local delayed: { () -> () } = {}
+Loader.sleepers = {} :: { thread } -- coroutines suspended in task.wait, resumed by Loader.advance
+Loader.clock = 0 -- fake os.clock offset, moved by Loader.advance (modules see os.clock() + Loader.clock)
+
 local fakeTask: any = {
 	spawn = function(fn: any, ...: any)
 		local co = coroutine.create(fn)
@@ -85,6 +88,7 @@ local fakeTask: any = {
 		return co
 	end,
 	wait = function()
+		table.insert(Loader.sleepers, (coroutine.running()))
 		coroutine.yield()
 		return 0
 	end,
@@ -168,7 +172,8 @@ local function makeEnv(path: string): { [string]: any }
 				warn(...)
 			end
 		end,
-		math = math, string = string, table = table, os = os, bit32 = bit32,
+		math = math, string = string, table = table,
+		os = setmetatable({ clock = function() return os.clock() + Loader.clock end }, { __index = os }), bit32 = bit32,
 		utf8 = utf8, coroutine = coroutine, buffer = buffer,
 		Vector3 = roblox.Vector3, CFrame = roblox.CFrame, Color3 = roblox.Color3,
 		Enum = roblox.Enum, Instance = fakeInstance, UDim2 = roblox.UDim2,
@@ -201,6 +206,24 @@ end
 
 function Loader.setService(name: string, service: any?)
 	services[name] = service
+end
+
+-- Moves the fake clock forward in `step` increments, resuming every coroutine suspended in
+-- task.wait at each increment (waiters that wait again are resumed at the next one).
+function Loader.advance(seconds: number, step: number?)
+	local dt = step or 0.1
+	local elapsed = 0
+	while elapsed < seconds do
+		elapsed += dt
+		Loader.clock += dt
+		local list = Loader.sleepers
+		Loader.sleepers = {}
+		for _, co in list do
+			if coroutine.status(co) == "suspended" then
+				coroutine.resume(co)
+			end
+		end
+	end
 end
 
 -- Runs (and clears) every callback queued by task.delay.

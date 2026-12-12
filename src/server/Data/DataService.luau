@@ -28,6 +28,7 @@ local AUTOSAVE_SECONDS = 60
 local CLOSE_WAIT_SECONDS = 25
 local LOCK_RETRIES = 4
 local LOCK_RETRY_WAIT = 5
+local PREVIOUS_RELEASE_WAIT = 30 -- longest a rejoin waits for the same user's final save
 
 local DataService = {}
 
@@ -165,6 +166,32 @@ function DataService.get(player: Player): Profile?
 	return state.profile
 end
 
+-- DataPolicy.lockBlocks never blocks this server's own JobId, so a player who leaves and rejoins
+-- the same server while the first session's final save is still in flight could read the
+-- pre-final record and later autosave over the final one. So a load waits (bounded; other players'
+-- loads are untouched, each load waits on its own thread) until every releasing state for the same
+-- UserId on a different Player object has finished, and loads anyway after the timeout.
+local function waitForPreviousSession(player: Player)
+	local deadline = os.clock() + PREVIOUS_RELEASE_WAIT
+	while true do
+		local pending = false
+		for other, otherState in states do
+			if other ~= player and other.UserId == player.UserId and otherState.releasing then
+				pending = true
+				break
+			end
+		end
+		if not pending then
+			return
+		end
+		if os.clock() >= deadline then
+			warnf(`previous session of {player.Name} is still saving after {PREVIOUS_RELEASE_WAIT}s; loading anyway`)
+			return
+		end
+		task.wait(0.1)
+	end
+end
+
 -- Claims the session lock and loads the stored profile. Returns the live profile; on any
 -- failure the player gets a fresh in-memory profile that is never saved.
 function DataService.load(player: Player): Profile
@@ -189,6 +216,8 @@ function DataService.load(player: Player): Profile
 		return state.profile
 	end
 	local dataStore: DataStore = store
+
+	waitForPreviousSession(player)
 
 	local jobId = game.JobId
 	for attempt = 1, LOCK_RETRIES do
