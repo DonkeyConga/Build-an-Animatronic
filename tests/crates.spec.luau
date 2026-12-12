@@ -467,6 +467,22 @@ return {
 		end)
 	end,
 
+	["an autosave while carrying saves the part once, and so does the final save"] = function()
+		inCase(function()
+			local w = build(true)
+			local p = join(w)
+			local profile = w.DataService.load(p)
+			profile.inventory.prop_cane = 1
+			check.eq(remote("TakeFromShelf").OnServerInvoke(p, "prop_cane").ok, true)
+			local key = "Player_" .. p.UserId
+			w.DataService.save(p)
+			check.eq(dataStore.data[key].profile.inventory.prop_cane, 1, "autosave includes the held part once")
+			check.eq(profile.inventory.prop_cane or 0, 0, "the live profile still has it in hand, not on the shelf")
+			w.DataService.release(p)
+			check.eq(dataStore.data[key].profile.inventory.prop_cane, 1, "final save includes it once, not twice")
+		end)
+	end,
+
 	["a release in flight refuses every handler that touches the profile or the hands"] = function()
 		inCase(function()
 			local w = build(true)

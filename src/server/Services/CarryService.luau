@@ -186,6 +186,11 @@ function CarryService.start()
 			CarryService.store(player) -- takes no arguments; anything sent is ignored
 		end
 	end)
+	-- Autosaves include the part in hand (once), in the snapshot copy only. After the release hook
+	-- below has taken the hand, this adds nothing.
+	DataService.onSnapshot(function(player: Player, copy: Profile)
+		ProfileSchema.reconcileInPlace(copy, CarryService.peek(player), {})
+	end)
 	-- Runs inside DataService.release before the final save: no yields, idempotent.
 	DataService.onRelease(function(player: Player, profile: Profile)
 		local carried = CarryService.take(player)

@@ -9,11 +9,14 @@ type FakePlayer = { UserId: number, Name: string, Parent: any }
 -- UpdateAsync computes against the committed data; while `hold` names the key the write stays in
 -- flight (the calling thread is suspended) and only commits when the spec resumes it.
 local function newStore(): any
-	local store: any = { data = {}, hold = "" }
+	local store: any = { data = {}, hold = "", fail = false }
 	function store.GetAsync()
 		return nil
 	end
 	function store.UpdateAsync(_self: any, key: string, transform: (any) -> any)
+		if store.fail then
+			error("DataStore request failed")
+		end
 		local result = transform(store.data[key])
 		if store.hold == key then
 			coroutine.yield()
@@ -88,7 +91,7 @@ return {
 		check.truthy(w.DataService.isSaving(rejoined), "the rejoin owns the lock and saves")
 	end,
 
-	["rejoin loads anyway after the wait times out"] = function()
+	["rejoin that times out plays in memory and the final save survives"] = function()
 		local w = build()
 		local first = player(1)
 		w.DataService.load(first).cash = 777
@@ -99,24 +102,157 @@ return {
 
 		loader.silence = true
 		loader.warnings = {}
+		local rejoined = player(1)
 		local loaded: any = nil
 		spawn(function()
-			loaded = w.DataService.load(player(1))
+			loaded = w.DataService.load(rejoined)
 		end)
 		loader.advance(20)
 		check.eq(loaded, nil, "still waiting inside the bound")
-		w.store.hold = "" -- the in-flight save stays suspended; later writes go through
 		loader.advance(11)
 		loader.silence = false
-		check.truthy(loaded ~= nil, "loaded after the timeout")
+		check.truthy(loaded ~= nil, "the rejoin gets a profile after the timeout")
+		check.eq(w.DataService.isSaving(rejoined), false, "but it is memory-only and never saved")
 		local warned = false
 		for _, message in loader.warnings do
-			if string.find(message, "loading anyway", 1, true) then
+			if string.find(message, "playing in memory", 1, true) then
 				warned = true
 			end
 		end
 		check.truthy(warned, "the timeout is logged")
-		coroutine.resume(releasing)
+
+		w.store.hold = ""
+		coroutine.resume(releasing) -- the old final save lands late
+		check.eq(w.store.data["Player_1"].profile.cash, 777, "the final save is stored")
+		check.eq(w.store.data["Player_1"].lock, nil, "and the lock is cleared")
+		loaded.cash = 5
+		loader.advance(130) -- autosave interval passes
+		w.DataService.release(rejoined)
+		check.eq(w.store.data["Player_1"].profile.cash, 777, "the memory-only session never overwrites it")
+	end,
+
+	["an autosave that is retrying gives way to the final save"] = function()
+		local w = build()
+		local p = player(1)
+		local profile = w.DataService.load(p)
+		profile.cash = 321
+		w.store.fail = true
+		loader.silence = true
+		loader.warnings = {}
+		spawn(function()
+			w.DataService.save(p) -- fails, then sleeps before retrying
+		end)
+		local released = false
+		spawn(function()
+			w.DataService.release(p)
+			released = true
+		end)
+		check.eq(released, false, "release waits for the autosave to give way")
+		w.store.fail = false
+		loader.advance(0.7) -- less than the autosave's 1 s backoff
+		loader.silence = false
+		check.truthy(released, "the final save did not wait out the autosave's retries")
+		check.eq(w.store.data["Player_1"].profile.cash, 321, "final save stored")
+		check.eq(w.store.data["Player_1"].lock, nil, "lock cleared")
+	end,
+
+	["the final save stops retrying at its deadline"] = function()
+		local w = build()
+		local p = player(1)
+		w.DataService.load(p).cash = 9
+		w.store.fail = true
+		loader.silence = true
+		loader.warnings = {}
+		local released = false
+		spawn(function()
+			w.DataService.release(p)
+			released = true
+		end)
+		loader.advance(30)
+		loader.silence = false
+		check.truthy(released, "release is bounded even when the store keeps failing")
+	end,
+
+	["a player who leaves while waiting never touches the store"] = function()
+		local w = build()
+		local first = player(1)
+		w.DataService.load(first)
+		local before = w.store.data["Player_1"]
+		local rejoined = player(1)
+		local loaded: any = nil
+		spawn(function()
+			loaded = w.DataService.load(rejoined)
+		end)
+		check.eq(loaded, nil, "waiting for the live session of the same user")
+		rejoined.Parent = nil
+		loader.advance(0.2)
+		check.truthy(loaded ~= nil, "the load returns")
+		check.eq(w.DataService.isSaving(rejoined), false, "untracked and never saved")
+		check.truthy(w.store.data["Player_1"] == before, "the record is untouched")
+	end,
+
+	["a player who leaves after the lock claim only clears the lock"] = function()
+		local w = build()
+		local p = player(1)
+		w.DataService.load(p).cash = 40
+		w.DataService.release(p)
+		local stored = w.store.data["Player_1"]
+		local storedProfile = stored.profile
+		local lastOnline = storedProfile.lastOnline
+
+		local again = player(1)
+		w.store.hold = "Player_1"
+		local loaded: any = nil
+		local co = spawn(function()
+			loaded = w.DataService.load(again)
+		end)
+		again.Parent = nil -- leaves while the claim is in flight
+		w.store.hold = ""
+		coroutine.resume(co)
+		check.truthy(loaded ~= nil, "the load returned")
+		check.eq(w.store.data["Player_1"].lock, nil, "the lock is handed back")
+		check.eq(w.store.data["Player_1"].profile.cash, 40, "the profile is as it was")
+		check.eq(w.store.data["Player_1"].profile.lastOnline, lastOnline, "lastOnline is not stamped")
+		check.eq(w.DataService.isSaving(again), false, "not tracked")
+	end,
+
+	["a rejoin also waits for a live session of the same user"] = function()
+		local w = build()
+		local first = player(1)
+		w.DataService.load(first).cash = 12
+		local loaded: any = nil
+		spawn(function()
+			loaded = w.DataService.load(player(1))
+		end)
+		check.eq(loaded, nil, "waiting")
+		w.DataService.release(first)
+		loader.advance(0.2)
+		check.truthy(loaded ~= nil, "loaded after the first session ended")
+		check.eq(loaded.cash, 12, "with its saved progress")
+	end,
+
+	["snapshot hooks add to the saved copy only, once, and nothing after release"] = function()
+		local w = build()
+		local p = player(1)
+		local profile = w.DataService.load(p)
+		local hand: string? = "frame_small"
+		w.DataService.onSnapshot(function(_player: any, copy: any)
+			if hand ~= nil then
+				table.insert(copy.crates, hand)
+			end
+		end)
+		w.DataService.onRelease(function(_player: any, live: any)
+			if hand ~= nil then
+				table.insert(live.crates, hand)
+				hand = nil
+			end
+		end)
+		local before = #profile.crates
+		w.DataService.save(p)
+		check.eq(#w.store.data["Player_1"].profile.crates, before + 1, "autosave includes the held part once")
+		check.eq(#profile.crates, before, "the live profile is untouched")
+		w.DataService.release(p)
+		check.eq(#w.store.data["Player_1"].profile.crates, before + 1, "final save includes it once")
 	end,
 
 	["a rejoin with no release in flight loads at once"] = function()

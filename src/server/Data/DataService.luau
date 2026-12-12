@@ -28,7 +28,12 @@ local AUTOSAVE_SECONDS = 60
 local CLOSE_WAIT_SECONDS = 25
 local LOCK_RETRIES = 4
 local LOCK_RETRY_WAIT = 5
-local PREVIOUS_RELEASE_WAIT = 30 -- longest a rejoin waits for the same user's final save
+-- A release is bounded: an in-flight autosave stops retrying as soon as `releasing` is set (it
+-- gives way within one 0.5 s sleep slice plus its current call), then the final save retries for at
+-- most FINAL_SAVE_SECONDS (inside CLOSE_WAIT_SECONDS, so BindToClose saves finish too). Worst case
+-- is about FINAL_SAVE_SECONDS + 1 s + one DataStore call. A rejoin waits longer than that.
+local FINAL_SAVE_SECONDS = 20
+local PREVIOUS_RELEASE_WAIT = 30
 
 local DataService = {}
 
@@ -38,12 +43,32 @@ local initialised = false
 local ready = false
 local states: { [Player]: State } = {}
 local releaseHooks: { (Player, Profile) -> () } = {}
+local snapshotHooks: { (Player, Profile) -> () } = {}
+local loading: { [Player]: number } = {} -- loads in flight -> start order
+local loadCounter = 0
+local closing = false
 
 local function warnf(msg: string)
 	warn("[DataService] " .. msg)
 end
 
-local function withRetry(fn: () -> ...any): boolean
+-- Sleeps in short slices so `stop` (if any) is noticed quickly; true when it fired.
+local function sleepUnless(seconds: number, stop: (() -> boolean)?): boolean
+	local left = seconds
+	while left > 0 do
+		if stop ~= nil and stop() then
+			return true
+		end
+		local slice = math.min(0.5, left)
+		task.wait(slice)
+		left -= slice
+	end
+	return stop ~= nil and stop()
+end
+
+-- Retries fn with backoff. Gives up between attempts when `stop` says so or `deadline` (os.clock)
+-- would pass.
+local function withRetry(fn: () -> ...any, stop: (() -> boolean)?, deadline: number?): boolean
 	local wait = 1
 	for attempt = 1, ATTEMPTS do
 		local ok, result = pcall(fn)
@@ -52,7 +77,13 @@ local function withRetry(fn: () -> ...any): boolean
 		end
 		warnf(`attempt {attempt}/{ATTEMPTS} failed: {tostring(result)}`)
 		if attempt < ATTEMPTS then
-			task.wait(wait)
+			if deadline ~= nil and os.clock() + wait > deadline then
+				warnf("retry deadline reached")
+				return false
+			end
+			if sleepUnless(wait, stop) then
+				return false
+			end
 			wait = math.min(wait * 2, 16)
 		end
 	end
@@ -108,6 +139,7 @@ local function setup()
 	ready = true
 
 	game:BindToClose(function()
+		closing = true
 		local pending = 0
 		for player in states do
 			pending += 1
@@ -120,7 +152,7 @@ local function setup()
 			return
 		end
 		local deadline = os.clock() + CLOSE_WAIT_SECONDS
-		while pending > 0 and os.clock() < deadline do
+		while (pending > 0 or next(loading) ~= nil) and os.clock() < deadline do
 			task.wait(0.2)
 		end
 	end)
@@ -168,39 +200,55 @@ end
 
 -- DataPolicy.lockBlocks never blocks this server's own JobId, so a player who leaves and rejoins
 -- the same server while the first session's final save is still in flight could read the
--- pre-final record and later autosave over the final one. So a load waits (bounded; other players'
--- loads are untouched, each load waits on its own thread) until every releasing state for the same
--- UserId on a different Player object has finished, and loads anyway after the timeout.
-local function waitForPreviousSession(player: Player)
+-- pre-final record and later autosave over the final one. So a load waits for every other entry
+-- with the same UserId (a live or releasing state, or an earlier load in flight). It is bounded
+-- (PREVIOUS_RELEASE_WAIT, longer than a release can take) and per load, so other players are not
+-- held up. Returns "ok", "gone" (the player left) or "timeout".
+local function waitForPreviousSession(player: Player, order: number): string
 	local deadline = os.clock() + PREVIOUS_RELEASE_WAIT
 	while true do
+		if player.Parent == nil then
+			return "gone"
+		end
 		local pending = false
-		for other, otherState in states do
-			if other ~= player and other.UserId == player.UserId and otherState.releasing then
+		for other in states do
+			if other ~= player and other.UserId == player.UserId then
+				pending = true
+				break
+			end
+		end
+		for other, otherOrder in loading do
+			if other ~= player and other.UserId == player.UserId and otherOrder < order then
 				pending = true
 				break
 			end
 		end
 		if not pending then
-			return
+			return "ok"
 		end
 		if os.clock() >= deadline then
-			warnf(`previous session of {player.Name} is still saving after {PREVIOUS_RELEASE_WAIT}s; loading anyway`)
-			return
+			return "timeout"
 		end
 		task.wait(0.1)
 	end
 end
 
--- Claims the session lock and loads the stored profile. Returns the live profile; on any
--- failure the player gets a fresh in-memory profile that is never saved.
-function DataService.load(player: Player): Profile
-	setup()
-	local existing = states[player]
-	if existing then
-		return existing.profile
-	end
+-- The player left after we claimed the lock: hand it back, touching nothing else (the stored
+-- profile and lastOnline stay as they were; offline earnings were never paid out this session).
+local function clearLockOnly(player: Player, dataStore: DataStore)
+	local jobId = game.JobId
+	withRetry(function()
+		dataStore:UpdateAsync(keyFor(player), function(old: any): any
+			local record: Record? = if type(old) == "table" then old else nil
+			if record == nil or type(record.lock) ~= "table" or record.lock.jobId ~= jobId then
+				return nil
+			end
+			return { lock = nil, profile = record.profile }
+		end)
+	end, nil, os.clock() + FINAL_SAVE_SECONDS)
+end
 
+local function loadInner(player: Player, order: number): Profile
 	local state: State = {
 		profile = ProfileSchema.new(),
 		loaded = false,
@@ -212,15 +260,33 @@ function DataService.load(player: Player): Profile
 	}
 
 	if memoryOnly or store == nil then
-		states[player] = state
+		if player.Parent ~= nil then -- a player who left during the startup probe is not tracked
+			states[player] = state
+		end
 		return state.profile
 	end
 	local dataStore: DataStore = store
 
-	waitForPreviousSession(player)
+	local waited = waitForPreviousSession(player, order)
+	if waited == "gone" then
+		return state.profile
+	end
+	if waited == "timeout" then
+		-- Never load a save this server may still overwrite: play in memory, never saved.
+		warnf(`previous session of {player.Name} is still saving after {PREVIOUS_RELEASE_WAIT}s; playing in memory`)
+		states[player] = state
+		return state.profile
+	end
+
+	local function gone(): boolean
+		return player.Parent == nil
+	end
 
 	local jobId = game.JobId
 	for attempt = 1, LOCK_RETRIES do
+		if gone() then
+			return state.profile
+		end
 		local blocked = false
 		local tooNew = false
 		local loadedProfile: Profile? = nil
@@ -247,7 +313,7 @@ function DataService.load(player: Player): Profile
 				loadedProfile = profile
 				return { lock = { jobId = jobId, time = now }, profile = snapshot(profile) }
 			end)
-		end)
+		end, gone)
 		if not ok then
 			break -- DataStore failing: play in memory, keep the real save untouched
 		end
@@ -261,20 +327,59 @@ function DataService.load(player: Player): Profile
 			state.lockOwned = true
 			break
 		end
-		if attempt < LOCK_RETRIES then
-			task.wait(LOCK_RETRY_WAIT)
+		if attempt < LOCK_RETRIES and sleepUnless(LOCK_RETRY_WAIT, gone) then
+			break
 		end
 	end
 
+	if gone() then
+		if state.loaded then
+			clearLockOnly(player, dataStore)
+		end
+		return state.profile
+	end
 	if not state.loaded then
 		warnf(`could not load {player.Name}: playing in memory, save is left untouched`)
 	end
 	states[player] = state
-
-	if player.Parent == nil then
+	if closing then
 		DataService.release(player)
 	end
 	return state.profile
+end
+
+-- Claims the session lock and loads the stored profile. Returns the live profile; on any
+-- failure the player gets a fresh in-memory profile that is never saved. A player who has
+-- already left gets a throwaway profile and no tracked state.
+function DataService.load(player: Player): Profile
+	setup()
+	local existing = states[player]
+	if existing then
+		return existing.profile
+	end
+	loadCounter += 1
+	loading[player] = loadCounter
+	local ok, result = pcall(loadInner, player, loadCounter)
+	loading[player] = nil
+	if not ok then
+		error(result, 0)
+	end
+	return result
+end
+
+-- The sanitised copy that is stored. Snapshot hooks add transient state (the part in hand) to
+-- the COPY only; after the release hooks have folded it into the live profile they add nothing.
+local function takeSnapshot(player: Player, profile: Profile): Profile
+	local copy = snapshot(profile)
+	for _, hook in snapshotHooks do
+		local ok, err = pcall(function()
+			hook(player, copy)
+		end)
+		if not ok then
+			warnf(`snapshot hook failed for {player.Name}: {tostring(err)}`)
+		end
+	end
+	return copy
 end
 
 local function write(player: Player, state: State, release: boolean)
@@ -305,10 +410,12 @@ local function write(player: Player, state: State, release: boolean)
 			end
 			return {
 				lock = if release then nil else { jobId = jobId, time = now },
-				profile = snapshot(state.profile),
+				profile = takeSnapshot(player, state.profile),
 			}
 		end)
-	end)
+	end, if release then nil else function(): boolean
+		return state.releasing -- an autosave gives way to the final save at once
+	end, if release then os.clock() + FINAL_SAVE_SECONDS else nil)
 	state.saving = false
 	if lostLock then
 		state.lockOwned = false
@@ -332,6 +439,12 @@ end
 -- yield and must be idempotent; a hook that errors is skipped and never blocks the save.
 function DataService.onRelease(hook: (Player, Profile) -> ())
 	table.insert(releaseHooks, hook)
+end
+
+-- Registers a hook run for every save snapshot: it may add transient state to the COPY it is
+-- given (never the live profile). Must not yield; an error in one is logged and skipped.
+function DataService.onSnapshot(hook: (Player, Profile) -> ())
+	table.insert(snapshotHooks, hook)
 end
 
 -- Final save, clears the lock, and forgets the player. Whoever calls it (Main's PlayerRemoving
