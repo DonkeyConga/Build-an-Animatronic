@@ -72,10 +72,10 @@ local fakeGame: any = {
 
 Loader.game = fakeGame -- specs may set PlaceId to simulate a published place
 
--- A minimal `task` library: spawn runs a coroutine at once, wait suspends it for good (specs
--- never advance time), delay queues its callback for Loader.runDelayed().
+-- A minimal `task` library: spawn runs a coroutine at once, wait suspends it until Loader.advance
+-- moves the fake clock past its wake time (specs that never advance leave it asleep), delay queues its callback for Loader.runDelayed().
 local delayed: { () -> () } = {}
-Loader.sleepers = {} :: { thread } -- coroutines suspended in task.wait, resumed by Loader.advance
+Loader.sleepers = {} :: { { co: thread, wake: number } } -- coroutines suspended in task.wait
 Loader.clock = 0 -- fake os.clock offset, moved by Loader.advance (modules see os.clock() + Loader.clock)
 
 local fakeTask: any = {
@@ -87,10 +87,10 @@ local fakeTask: any = {
 		end
 		return co
 	end,
-	wait = function()
-		table.insert(Loader.sleepers, (coroutine.running()))
+	wait = function(seconds: number?)
+		table.insert(Loader.sleepers, { co = coroutine.running(), wake = Loader.clock + (seconds or 0) })
 		coroutine.yield()
-		return 0
+		return seconds or 0
 	end,
 	delay = function(_seconds: number, fn: () -> ())
 		table.insert(delayed, fn)
@@ -208,19 +208,34 @@ function Loader.setService(name: string, service: any?)
 	services[name] = service
 end
 
--- Moves the fake clock forward in `step` increments, resuming every coroutine suspended in
--- task.wait at each increment (waiters that wait again are resumed at the next one).
+-- Moves the fake clock forward in `step` increments. After each increment it resumes the
+-- coroutines suspended in task.wait whose wake time (clock + seconds asked) has come, in wake-time
+-- order; the others keep sleeping. An error in a resumed coroutine is rethrown here.
 function Loader.advance(seconds: number, step: number?)
 	local dt = step or 0.1
 	local elapsed = 0
-	while elapsed < seconds do
+	while elapsed < seconds - 1e-9 do
 		elapsed += dt
 		Loader.clock += dt
-		local list = Loader.sleepers
-		Loader.sleepers = {}
-		for _, co in list do
-			if coroutine.status(co) == "suspended" then
-				coroutine.resume(co)
+		local due: { { co: thread, wake: number } } = {}
+		local later: { { co: thread, wake: number } } = {}
+		for _, sleeper in Loader.sleepers do
+			if sleeper.wake <= Loader.clock + 1e-9 then
+				table.insert(due, sleeper)
+			else
+				table.insert(later, sleeper)
+			end
+		end
+		Loader.sleepers = later
+		table.sort(due, function(a, b)
+			return a.wake < b.wake
+		end)
+		for _, sleeper in due do
+			if coroutine.status(sleeper.co) == "suspended" then
+				local ok, err = coroutine.resume(sleeper.co)
+				if not ok then
+					error(err, 0)
+				end
 			end
 		end
 	end

@@ -1,3 +1,4 @@
+--# selene: allow(multiple_statements)
 --!strict
 -- DataService: a same-server rejoin must not read the record while the previous session's
 -- final save is still in flight (it would load the pre-final record and later overwrite the final one).
@@ -9,11 +10,12 @@ type FakePlayer = { UserId: number, Name: string, Parent: any }
 -- UpdateAsync computes against the committed data; while `hold` names the key the write stays in
 -- flight (the calling thread is suspended) and only commits when the spec resumes it.
 local function newStore(): any
-	local store: any = { data = {}, hold = "", fail = false }
+	local store: any = { data = {}, hold = "", fail = false, cost = 0 }
 	function store.GetAsync()
 		return nil
 	end
 	function store.UpdateAsync(_self: any, key: string, transform: (any) -> any)
+		loader.clock += store.cost -- a call takes (fake) time
 		if store.fail then
 			error("DataStore request failed")
 		end
@@ -35,13 +37,24 @@ local function build(): any
 	local store = newStore()
 	loader.setService("RunService", { IsStudio = function() return false end })
 	loader.setService("DataStoreService", { GetDataStore = function() return store end })
+	local closeCallback: (() -> ())? = nil
+	loader.game.BindToClose = function(_self: any, fn: () -> ())
+		closeCallback = fn
+	end
 	local DataService = loader.load("src/server/Data/DataService.luau")
 	DataService.isMemoryOnly() -- probe now, while PlaceId and the fake service are set
+	loader.game.BindToClose = function() end -- the default no-op other specs expect
 	loader.setService("RunService", nil)
 	loader.setService("DataStoreService", nil)
 	loader.reset()
 	loader.game.PlaceId = 0
-	return { DataService = DataService, store = store }
+	return {
+		DataService = DataService,
+		store = store,
+		close = function()
+			(closeCallback :: () -> ())()
+		end,
+	}
 end
 
 local function player(userId: number): FakePlayer
@@ -161,16 +174,20 @@ return {
 		local p = player(1)
 		w.DataService.load(p).cash = 9
 		w.store.fail = true
+		w.store.cost = 6 -- every UpdateAsync takes 6 s
 		loader.silence = true
 		loader.warnings = {}
-		local released = false
+		local startedAt = loader.clock
+		local finishedAt: number? = nil
 		spawn(function()
 			w.DataService.release(p)
-			released = true
+			finishedAt = loader.clock
 		end)
-		loader.advance(30)
+		loader.advance(90)
 		loader.silence = false
-		check.truthy(released, "release is bounded even when the store keeps failing")
+		check.truthy(finishedAt ~= nil, "release finishes even though the store keeps failing")
+		-- FINAL_SAVE_SECONDS (20) plus the one call that was already running at the deadline
+		check.truthy((finishedAt :: number) - startedAt <= 20 + 6, "release is bounded by the final-save deadline")
 	end,
 
 	["a player who leaves while waiting never touches the store"] = function()
@@ -196,9 +213,8 @@ return {
 		local p = player(1)
 		w.DataService.load(p).cash = 40
 		w.DataService.release(p)
-		local stored = w.store.data["Player_1"]
-		local storedProfile = stored.profile
-		local lastOnline = storedProfile.lastOnline
+		local lastOnline = 1000 -- an old stamp the leaving load must not refresh
+		w.store.data["Player_1"].profile.lastOnline = lastOnline
 
 		local again = player(1)
 		w.store.hold = "Player_1"
@@ -214,6 +230,26 @@ return {
 		check.eq(w.store.data["Player_1"].profile.cash, 40, "the profile is as it was")
 		check.eq(w.store.data["Player_1"].profile.lastOnline, lastOnline, "lastOnline is not stamped")
 		check.eq(w.DataService.isSaving(again), false, "not tracked")
+	end,
+
+	["a load that finishes after the server starts closing never claims the lock"] = function()
+		local w = build()
+		local first = player(1)
+		w.DataService.load(first).cash = 12
+		local rejoined = player(1)
+		local loaded: any = nil
+		spawn(function()
+			loaded = w.DataService.load(rejoined)
+		end)
+		check.eq(loaded, nil, "waiting for the first session")
+		spawn(function()
+			w.close() -- BindToClose: releases the first session and waits for loads in flight
+		end)
+		loader.advance(2)
+		check.truthy(loaded ~= nil, "the load returned")
+		check.eq(w.DataService.isSaving(rejoined), false, "untracked, never saved")
+		check.eq(w.store.data["Player_1"].lock, nil, "no lock was claimed")
+		check.eq(w.store.data["Player_1"].profile.cash, 12, "the first session's save stands")
 	end,
 
 	["a rejoin also waits for a live session of the same user"] = function()

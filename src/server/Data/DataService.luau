@@ -31,7 +31,9 @@ local LOCK_RETRY_WAIT = 5
 -- A release is bounded: an in-flight autosave stops retrying as soon as `releasing` is set (it
 -- gives way within one 0.5 s sleep slice plus its current call), then the final save retries for at
 -- most FINAL_SAVE_SECONDS (inside CLOSE_WAIT_SECONDS, so BindToClose saves finish too). Worst case
--- is about FINAL_SAVE_SECONDS + 1 s + one DataStore call. A rejoin waits longer than that.
+-- is about FINAL_SAVE_SECONDS + 0.6 s + two store calls (the autosave's in-flight call and the
+-- final save's last call). A rejoin waits longer (PREVIOUS_RELEASE_WAIT); an overrun is still safe
+-- because R40 makes a timed-out rejoin play in memory rather than load a stale save.
 local FINAL_SAVE_SECONDS = 20
 local PREVIOUS_RELEASE_WAIT = 30
 
@@ -207,7 +209,7 @@ end
 local function waitForPreviousSession(player: Player, order: number): string
 	local deadline = os.clock() + PREVIOUS_RELEASE_WAIT
 	while true do
-		if player.Parent == nil then
+		if player.Parent == nil or closing then
 			return "gone"
 		end
 		local pending = false
@@ -278,8 +280,10 @@ local function loadInner(player: Player, order: number): Profile
 		return state.profile
 	end
 
+	-- The player left, or the server is closing: nothing new may be claimed or stamped (a claim
+	-- made now would stamp lastOnline before EconomyService.join pays the offline earnings).
 	local function gone(): boolean
-		return player.Parent == nil
+		return player.Parent == nil or closing
 	end
 
 	local jobId = game.JobId
@@ -342,9 +346,6 @@ local function loadInner(player: Player, order: number): Profile
 		warnf(`could not load {player.Name}: playing in memory, save is left untouched`)
 	end
 	states[player] = state
-	if closing then
-		DataService.release(player)
-	end
 	return state.profile
 end
 
@@ -421,7 +422,9 @@ local function write(player: Player, state: State, release: boolean)
 		state.lockOwned = false
 		warnf(`lost session lock for {player.Name}; further saves disabled`)
 	elseif not ok then
-		warnf(`save failed for {player.Name}`)
+		if release or not state.releasing then -- an autosave giving way to the final save is not a failure
+			warnf(`save failed for {player.Name}`)
+		end
 	elseif release then
 		state.lockOwned = false
 	end
