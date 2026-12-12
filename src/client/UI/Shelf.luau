@@ -18,6 +18,7 @@ local hint: TextLabel
 local isOpen = false
 local pending = false
 local rows: { [string]: Frame } = {}
+local lastSignature = ""
 
 local function act(remote: string, id: string, closeAfter: boolean)
 	if pending then
@@ -73,6 +74,11 @@ local function refresh()
 	if snapshot == nil or not isOpen then
 		return
 	end
+	local signature = Logic.shelfSignature(snapshot.inventory, snapshot.carried)
+	if signature == lastSignature then
+		return -- nothing on the shelf changed; keep the rows (and any tap in progress)
+	end
+	lastSignature = signature
 	for _, frame in rows do
 		frame:Destroy()
 	end
@@ -117,6 +123,7 @@ function Shelf.start(layer: Instance)
 		popIn = modal.popIn,
 		onOpen = function()
 			isOpen = true
+			lastSignature = ""
 			refresh()
 		end,
 		onClose = function()

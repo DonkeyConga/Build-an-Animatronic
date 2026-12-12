@@ -1,6 +1,7 @@
 --!strict
 -- One modal screen open at a time. Screens register an overlay and callbacks; opening one closes
 -- the other. Escape (or gamepad B) and each screen's X button close it.
+local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 
 local Modals = {}
@@ -51,6 +52,8 @@ function Modals.open(name: string, prompt: Instance?)
 end
 
 function Modals.start()
+	-- Roblox keeps Escape for its own menu, so the key may never arrive; close with the menu instead.
+	GuiService.MenuOpened:Connect(Modals.close)
 	UserInputService.InputBegan:Connect(function(input: InputObject)
 		if openName == nil then
 			return

@@ -1,6 +1,6 @@
 --!strict
--- Eye colour picker: 12 swatches. The snapshot does not carry the current colour, so the ring
--- marks the last colour picked for the bot on the stand during this session.
+-- Eye colour picker: 12 swatches. The ring marks the stand bot's colour from the snapshot; a pick
+-- shows at once and is replaced by the server's value at the next State push.
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
 local Logic = require(script.Parent.Logic)
@@ -14,22 +14,23 @@ local EyeColor = {}
 
 local u = Theme.u
 
-local chosen: { [string]: number } = {} -- bot id -> colour index
+local picked: { [string]: number } = {} -- bot id -> optimistic pick, dropped at the next State push
 local rings: { UIStroke } = {}
+local dots: { Frame } = {}
 local status: TextLabel
 local pending = false
 
-local function standBotId(): string?
+local function standBot(): Logic.BotInfo?
 	local snapshot = State.get()
-	local bot = if snapshot then Logic.standBot(snapshot) else nil
-	return if bot then bot.id else nil
+	return if snapshot then Logic.standBot(snapshot) else nil
 end
 
 local function paintRings()
-	local id = standBotId()
-	local current = if id then chosen[id] else nil
+	local bot = standBot()
+	local current = if bot then (picked[bot.id] or bot.eyeColor) else nil
 	for index, ring in rings do
 		ring.Enabled = index == current
+		dots[index].Visible = index == current
 	end
 end
 
@@ -37,17 +38,18 @@ local function pick(index: number)
 	if pending then
 		return
 	end
-	local id = standBotId()
-	if id == nil then
+	local bot = standBot()
+	if bot == nil then
 		Toasts.push("Put a bot on the build stand first")
 		return
 	end
+	local id = bot.id
 	pending = true
 	task.spawn(function()
 		local result = State.invoke("SetEyeColor", index)
 		pending = false
 		if result.ok then
-			chosen[id] = index
+			picked[id] = index
 			status.Text = "Eyes updated"
 			status.TextColor3 = Theme.GOOD
 			paintRings()
@@ -87,15 +89,29 @@ function EyeColor.start(layer: Instance)
 		swatch.LayoutOrder = index
 		swatch.Parent = grid
 		Widgets.corner(swatch, UDim.new(0.5, 0))
-		local ring = Widgets.stroke(swatch, Theme.TEXT, 4)
+		local ring = Widgets.stroke(swatch, Theme.YELLOW, 5)
+		Theme.bindAccent(ring, "Color")
 		ring.Enabled = false
 		rings[index] = ring
+		-- A dark dot inside the selected swatch, so the mark also shows on the white one.
+		local dot = Instance.new("Frame")
+		dot.Name = "Selected"
+		dot.AnchorPoint = Vector2.new(0.5, 0.5)
+		dot.Position = UDim2.fromScale(0.5, 0.5)
+		dot.Size = UDim2.fromScale(0.28, 0.28)
+		dot.BackgroundColor3 = Theme.NAVY
+		dot.BorderSizePixel = 0
+		dot.Visible = false
+		dot.Parent = swatch
+		Widgets.corner(dot, UDim.new(0.5, 0))
+		dots[index] = dot
 		swatch.Activated:Connect(function()
 			pick(index)
 		end)
 	end
 
 	State.changed:Connect(function()
+		table.clear(picked) -- the server's colour is authoritative again
 		if modal.overlay.Visible then
 			paintRings()
 		end
@@ -104,7 +120,7 @@ function EyeColor.start(layer: Instance)
 		overlay = modal.overlay,
 		popIn = modal.popIn,
 		onOpen = function()
-			status.Text = if standBotId() then "Pick a color for your bot's eyes." else "Put a bot on the build stand first."
+			status.Text = if standBot() then "Pick a color for your bot's eyes." else "Put a bot on the build stand first."
 			status.TextColor3 = Theme.TEXT_DIM
 			paintRings()
 		end,

@@ -316,16 +316,16 @@ function Widgets.modal(parent: Instance, title: string, widthUnits: number, heig
 	local header = Instance.new("Frame")
 	header.Name = "Header"
 	header.BackgroundTransparency = 1
-	header.Size = UDim2.new(1, 0, 0, u(8))
+	header.Size = UDim2.new(1, 0, 0, Theme.BUTTON_HEIGHT + u(2))
 	header.Parent = panel
 	local headPad = Instance.new("UIPadding")
 	headPad.PaddingLeft = UDim.new(0, u(3))
 	headPad.PaddingRight = UDim.new(0, u(1))
 	headPad.Parent = header
 	local titleLabel = Widgets.label(header, { text = title, size = 30, heading = true, name = "Title" })
-	titleLabel.Size = UDim2.new(1, -u(8), 1, 0)
+	titleLabel.Size = UDim2.new(1, -(Theme.BUTTON_HEIGHT + u(1)), 1, 0)
 	Theme.bindAccent(titleLabel, "TextColor3")
-	local close = Widgets.button(header, { text = "X", kind = "secondary", onClick = onClose, width = u(6), height = u(6), size = 22 })
+	local close = Widgets.button(header, { text = "X", kind = "secondary", onClick = onClose, width = Theme.BUTTON_HEIGHT, height = Theme.BUTTON_HEIGHT, size = 22 })
 	close.instance.Name = "Close"
 	close.instance.AnchorPoint = Vector2.new(1, 0.5)
 	close.instance.Position = UDim2.new(1, 0, 0.5, 0)
@@ -333,8 +333,8 @@ function Widgets.modal(parent: Instance, title: string, widthUnits: number, heig
 	local body = Instance.new("Frame")
 	body.Name = "Body"
 	body.BackgroundTransparency = 1
-	body.Position = UDim2.fromOffset(0, u(8))
-	body.Size = UDim2.new(1, 0, 1, -u(8))
+	body.Position = UDim2.fromOffset(0, Theme.BUTTON_HEIGHT + u(2))
+	body.Size = UDim2.new(1, 0, 1, -(Theme.BUTTON_HEIGHT + u(2)))
 	body.Parent = panel
 	local bodyPad = Instance.new("UIPadding")
 	bodyPad.PaddingLeft = UDim.new(0, u(3))

@@ -13,7 +13,9 @@ function Away.start(layer: Instance)
 	local modal = Widgets.modal(layer, "While you were away", 60, 36, Modals.close)
 	local body = modal.body
 	Widgets.list(body, 1.5)
-	local timeLabel = Widgets.label(body, { text = "", size = 20, color = Theme.TEXT_DIM, name = "Time", order = 1 })
+	local timeLabel = Widgets.label(body, { text = "", size = 20, color = Theme.TEXT_DIM, name = "Time", order = 1, wrap = true })
+	timeLabel.AutomaticSize = Enum.AutomaticSize.Y
+	timeLabel.Size = UDim2.new(1, 0, 0, 0)
 	local cashLabel = Widgets.label(body, { text = "", size = 40, heading = true, name = "Cash", order = 2 })
 	Theme.bindAccent(cashLabel, "TextColor3")
 	Widgets.button(body, { text = "Nice!", onClick = Modals.close, order = 3 })

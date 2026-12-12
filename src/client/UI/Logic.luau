@@ -19,6 +19,7 @@ export type BotInfo = {
 	rate: number,
 	powered: boolean,
 	glitched: boolean,
+	eyeColor: number,
 }
 
 -- Mirrors EconomyService.Snapshot (the server sends this table through State / GetState).
@@ -120,7 +121,7 @@ export type CardState = {
 function Logic.cardState(def: PartDef, stars: number, cash: number): CardState
 	local price = Logic.money(def.price)
 	if stars < def.stars then
-		return { locked = true, canBuy = false, buttonText = "Needs ★" .. def.stars, note = "Reach " .. def.stars .. " star" .. (if def.stars == 1 then "" else "s") .. " to unlock" }
+		return { locked = true, canBuy = false, buttonText = "Needs ★" .. def.stars .. "   " .. price, note = "Reach " .. def.stars .. " star" .. (if def.stars == 1 then "" else "s") .. " to unlock" }
 	end
 	if cash < def.price then
 		return { locked = false, canBuy = false, buttonText = price, note = "Need " .. Logic.money(def.price - cash) .. " more" }
@@ -205,7 +206,32 @@ function Logic.shelfRows(inventory: { [string]: number }, carried: string?): { S
 	return rows
 end
 
+-- Text that changes exactly when the shelf screen would look different.
+function Logic.shelfSignature(inventory: { [string]: number }, carried: string?): string
+	local ids: { string } = {}
+	for id, count in inventory do
+		if count > 0 then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids)
+	local parts: { string } = { carried or "-" }
+	for _, id in ids do
+		table.insert(parts, id .. "=" .. inventory[id])
+	end
+	return table.concat(parts, "|")
+end
+
 -- ---------------------------------------------------------------- deploy
+
+-- Text that changes exactly when the deploy picker would look different.
+function Logic.deploySignature(snapshot: Snapshot): string
+	local parts: { string } = { if snapshot.pizzeria then "open" else "closed" }
+	for _, bot in snapshot.bots do
+		table.insert(parts, bot.spot .. "=" .. bot.name)
+	end
+	return table.concat(parts, "|")
+end
 
 export type SpotOption = {
 	spot: string,
@@ -316,7 +342,18 @@ end
 
 -- Adds a message; shown at once while fewer than MAX_TOASTS are visible, otherwise queued.
 -- Returns the ids that became visible.
+-- A message equal to one already visible (its expiry is refreshed) or waiting is not repeated:
+-- the server toasts most refusals and the UI also shows the reason it gets back.
 function Logic.toastPush(queue: ToastQueue, text: string, now: number): { number }
+	for _, entry in queue.visible do
+		if entry.text == text then
+			entry.expires = now + Logic.TOAST_SECONDS
+			return {}
+		end
+	end
+	if table.find(queue.waiting, text) then
+		return {}
+	end
 	table.insert(queue.waiting, text)
 	return Logic.toastPromote(queue, now)
 end

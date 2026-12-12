@@ -50,7 +50,7 @@ return {
 		local ember = PartCatalog.get("core_ember") -- price 300, 1 star
 		local locked = Logic.cardState(ember, 0, 99999)
 		check.truthy(locked.locked and not locked.canBuy)
-		check.eq(locked.buttonText, "Needs ★1")
+		check.eq(locked.buttonText, "Needs ★1   $300")
 		local poor = Logic.cardState(ember, 1, 100)
 		check.truthy(not poor.locked and not poor.canBuy)
 		check.eq(poor.note, "Need $200 more")
@@ -140,5 +140,33 @@ return {
 		check.eq(q.visible[1].expires, 6)
 		gone = Logic.toastExpire(q, 6)
 		check.eq(#q.visible, 0)
+	end,
+	["toast queue ignores a message already visible or waiting"] = function()
+		local q = Logic.newToastQueue()
+		check.eq(#Logic.toastPush(q, "Hands full", 0), 1)
+		check.eq(#Logic.toastPush(q, "Hands full", 1), 0)
+		check.eq(#q.visible, 1)
+		check.eq(q.visible[1].expires, 4, "a repeat refreshes the expiry")
+		Logic.toastPush(q, "a", 1)
+		Logic.toastPush(q, "b", 1)
+		Logic.toastPush(q, "c", 1) -- queued: three are visible
+		Logic.toastPush(q, "c", 1)
+		check.eq(#q.waiting, 1)
+	end,
+	["shelf and deploy signatures change only with what is shown"] = function()
+		local a = Logic.shelfSignature({ frame_small = 2, pip_head = 1, eyes_bulb = 0 }, nil)
+		check.eq(a, Logic.shelfSignature({ pip_head = 1, frame_small = 2 }, nil))
+		check.truthy(a ~= Logic.shelfSignature({ pip_head = 1, frame_small = 3 }, nil))
+		check.truthy(a ~= Logic.shelfSignature({ pip_head = 1, frame_small = 2 }, "scrap_head"))
+		local s = snapshot({ bots = { { id = "a", name = "Pip", spot = "Pad1", rate = 1 } } })
+		local d = Logic.deploySignature(s)
+		s.bots[1].rate = 99 -- income changes every push but not the picker
+		s.cash = 5
+		check.eq(Logic.deploySignature(s), d)
+		s.bots[1].spot = "Pad2"
+		check.truthy(Logic.deploySignature(s) ~= d)
+		s.bots[1].spot = "Pad1"
+		s.pizzeria = true
+		check.truthy(Logic.deploySignature(s) ~= d)
 	end,
 }

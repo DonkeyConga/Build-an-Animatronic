@@ -17,6 +17,7 @@ local status: TextLabel
 local isOpen = false
 local pending = false
 local built: { Frame } = {}
+local lastSignature = ""
 
 local function pick(spot: string)
 	if pending then
@@ -39,6 +40,11 @@ local function refresh()
 	if snapshot == nil or not isOpen then
 		return
 	end
+	local signature = Logic.deploySignature(snapshot)
+	if signature == lastSignature then
+		return -- same bots and pizzeria: keep the buttons (and any tap in progress)
+	end
+	lastSignature = signature
 	for _, frame in built do
 		frame:Destroy()
 	end
@@ -88,6 +94,7 @@ function DeployPicker.start(layer: Instance)
 		popIn = modal.popIn,
 		onOpen = function()
 			isOpen = true
+			lastSignature = ""
 			refresh()
 		end,
 		onClose = function()

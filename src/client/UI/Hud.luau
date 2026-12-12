@@ -110,10 +110,17 @@ local function buildTop(layer: Instance)
 	starBar.frame.LayoutOrder = 4
 	starsText = Widgets.label(card, { text = "", size = 14, color = Theme.TEXT_DIM, align = Enum.TextXAlignment.Center, name = "StarsText", order = 5 })
 
-	noticeLabel = Widgets.label(column, { text = "", size = 14, bold = true, color = Theme.NAVY, align = Enum.TextXAlignment.Center, name = "SaveNotice", order = 2 })
+	noticeLabel = Widgets.label(column, { text = "", size = 14, bold = true, color = Theme.NAVY, align = Enum.TextXAlignment.Center, name = "SaveNotice", order = 2, wrap = true })
 	noticeLabel.BackgroundTransparency = 0
 	noticeLabel.BackgroundColor3 = Theme.YELLOW
-	noticeLabel.Size = UDim2.new(1, 0, 0, u(3))
+	noticeLabel.AutomaticSize = Enum.AutomaticSize.Y
+	noticeLabel.Size = UDim2.new(1, 0, 0, 0)
+	local noticePad = Instance.new("UIPadding")
+	noticePad.PaddingTop = UDim.new(0, u(0.5))
+	noticePad.PaddingBottom = UDim.new(0, u(0.5))
+	noticePad.PaddingLeft = UDim.new(0, u(1))
+	noticePad.PaddingRight = UDim.new(0, u(1))
+	noticePad.Parent = noticeLabel
 	noticeLabel.Visible = false
 	Widgets.corner(noticeLabel, UDim.new(0, u(1.5)))
 
@@ -153,7 +160,7 @@ local function buildCarry(layer: Instance)
 	carryCard.Name = "Carrying"
 	carryCard.AnchorPoint = Vector2.new(0.5, 1)
 	carryCard.Position = UDim2.new(0.5, 0, 1, -u(2))
-	carryCard.Size = UDim2.fromOffset(u(44), u(8))
+	carryCard.Size = UDim2.fromOffset(u(44), Theme.BUTTON_HEIGHT + u(3))
 	carryCard.BackgroundTransparency = 0.08
 	carryCard.Visible = false
 	Widgets.padding(carryCard, 1)
@@ -165,7 +172,7 @@ local function buildCarry(layer: Instance)
 	carryName = Widgets.label(carryCard, { text = "", size = 20, heading = true, name = "Name" })
 	carryName.Position = UDim2.fromOffset(0, u(3.5))
 	carryName.Size = UDim2.new(0.55, 0, 0, u(3))
-	local store = Widgets.button(carryCard, { text = "Store (G)", onClick = storeCarried, width = u(18), height = u(6), size = 20 })
+	local store = Widgets.button(carryCard, { text = "Store (G)", onClick = storeCarried, width = u(18), height = Theme.BUTTON_HEIGHT, size = 20 })
 	store.instance.AnchorPoint = Vector2.new(1, 0.5)
 	store.instance.Position = UDim2.new(1, 0, 0.5, 0)
 	if Theme.IS_TOUCH then

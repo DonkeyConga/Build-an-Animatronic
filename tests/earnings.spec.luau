@@ -791,6 +791,7 @@ return {
 			check.truthy(snap.bots[1].rate > 0)
 			check.eq(snap.bots[2].rate, 0)
 			check.eq(snap.bots[2].name, "Bot")
+			check.eq(snap.bots[1].eyeColor, 1, "snapshot carries the eye colour index")
 			check.eq(snap.goal.index, 6, "goal 5 was already true (a bot on a pad)")
 			check.eq(snap.goal.target, "Computer")
 			check.eq(snap.rate, snap.bots[1].rate)

@@ -35,6 +35,7 @@ export type BotInfo = {
 	rate: number,
 	powered: boolean,
 	glitched: boolean,
+	eyeColor: number,
 }
 
 export type Snapshot = {
@@ -372,6 +373,7 @@ function EconomyService.snapshot(player: Player, profile: Profile): Snapshot
 			rate = math.floor(rate * 10 + 0.5) / 10,
 			powered = bot.powered,
 			glitched = bot.glitched,
+			eyeColor = bot.eyeColor,
 		})
 	end
 	return {

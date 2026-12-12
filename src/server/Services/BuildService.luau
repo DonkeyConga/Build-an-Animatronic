@@ -386,6 +386,7 @@ function BuildService.setEyeColor(player: Player, arg: unknown): Result
 		return refuse(player, "Nothing on the stand")
 	end
 	bot.eyeColor = index
+	BotService.touch(player)
 	local model = BotService.modelFor(bot.id)
 	if model then
 		BotModel.setEyeColor(model, Config.EYE_COLORS[index])
