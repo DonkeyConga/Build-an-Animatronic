@@ -1,3 +1,4 @@
+--# selene: allow(bad_string_escape) -- valid Luau \u{...} and \0 escapes that selene parses with Lua 5.1 rules
 --!strict
 local loader = require("./loader")
 local check = require("./check")
@@ -45,9 +46,12 @@ return {
 			check.eq(Validate.botName(bad), nil, "should reject")
 		end
 		for _, bad in { "a\u{E0041}b", "a\u{FFF9}b", "a\u{FE0E}b", "a\u{E0100}b", "a\u{3164}b",
-			"Z\u{0300}\u{0301}\u{0302}algo", "a\u{0301}\u{0302}\u{0303}\u{0304}", "\u{0300}\u{0301}ab" } do
+			"Z\u{0300}\u{0301}\u{0302}algo", "a\u{0301}\u{0302}\u{0303}\u{0304}", "\u{0300}\u{0301}ab", "\u{2800}", "a\u{0483}\u{0484}\u{0485}b", "\u{0300}\u{0301}\u{0302}" } do
 			check.eq(Validate.botName(bad), nil, "should reject invisible or stacked-mark names")
 		end
+		check.eq(Validate.botName("e\u{0301}"), "e\u{0301}", "decomposed e-acute")
+		check.eq(Validate.botName("Le\u{0323}\u{0302}"), "Le\u{0323}\u{0302}", "decomposed Le with two marks")
+		check.eq(Validate.botName("\u{2800}Pip\u{2800}"), "Pip", "braille blank is trimmed like other blanks")
 		check.eq(Validate.botName("Se\u{006E}\u{0303}or"), "Se\u{006E}\u{0303}or", "one or two marks are fine")
 		check.eq(Validate.botName("Pip"), "Pip")
 		check.eq(Validate.botName("Se\u{00F1}or \u{00D6}laf"), "Se\u{00F1}or \u{00D6}laf")
