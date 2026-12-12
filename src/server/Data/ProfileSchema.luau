@@ -225,4 +225,14 @@ function ProfileSchema.reconcileInPlace(profile: Profile, carried: string?, pend
 	profile.crates = out.crates
 end
 
+-- Studio test mode: test cash and every star (via lifetime earnings) so every shop item can be
+-- bought straight away. Only Main calls this, and only for a Studio session that never saves.
+-- Never lowers cash or lifetime.
+function ProfileSchema.applyTestKit(profile: Profile)
+	local top = Config.STAR_THRESHOLDS[#Config.STAR_THRESHOLDS]
+	profile.cash = math.max(profile.cash, Config.STUDIO_TEST_CASH)
+	profile.lifetime = math.max(profile.lifetime, top)
+	profile.stars = #Config.STAR_THRESHOLDS
+end
+
 return ProfileSchema

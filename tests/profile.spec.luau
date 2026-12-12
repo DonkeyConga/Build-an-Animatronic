@@ -19,6 +19,22 @@ return {
 		check.eq(p.goals.index, 1)
 	end,
 
+	["the Studio test kit grants test cash and every star"] = function()
+		local p = ProfileSchema.new()
+		ProfileSchema.applyTestKit(p)
+		check.eq(p.cash, Config.STUDIO_TEST_CASH)
+		check.eq(p.lifetime, Config.STAR_THRESHOLDS[#Config.STAR_THRESHOLDS])
+		check.eq(p.stars, #Config.STAR_THRESHOLDS)
+		check.eq(p.crates, PartCatalog.STARTER_KIT) -- the starter crates still arrive
+		-- Never lowers what a profile already has.
+		local rich = ProfileSchema.new()
+		rich.cash = Config.STUDIO_TEST_CASH + 5
+		rich.lifetime = 9999999
+		ProfileSchema.applyTestKit(rich)
+		check.eq(rich.cash, Config.STUDIO_TEST_CASH + 5)
+		check.eq(rich.lifetime, 9999999)
+	end,
+
 	["new profiles do not share tables"] = function()
 		local a, b = ProfileSchema.new(), ProfileSchema.new()
 		a.inventory.pip_head = 3

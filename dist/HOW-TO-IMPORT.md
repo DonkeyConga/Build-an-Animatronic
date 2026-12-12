@@ -11,14 +11,18 @@
 1. Open `BuildAnAnimatronic.rbxlx` in Studio.
 2. Press Play.
 
-Until you import the models, every costume piece shows as a simple coloured shape (stand-ins). Scrap parts look like rusty grey metal. Everything else works the same. To try visiting and applause, go to the Test tab, find Clients and Servers, and start 2 players.
+Until you import the models, every character costume piece and prop shows as a simple coloured shape (a stand-in). Everything else works the same. To try visiting and applause, go to the Test tab, find Clients and Servers, and start 2 players.
+
+**Studio test mode:** while progress isn't being saved (for example before you publish), you start with $250,000 and every star, so you can buy any piece straight away and try every model. Live games, and Studio sessions that do save, start normally with $0.
 
 ## 3. Swap in the real models (once)
 
 1. In Studio, go to Home (or File) and choose Import 3D.
 2. Pick `AnimatronicParts.glb` and click Insert. If the importer offers to merge meshes, leave that off so every part stays its own piece.
 3. In the Explorer, drag the new `AnimatronicParts` model into **ServerStorage** yourself, then save. (If you leave it in Workspace, the game also moves it there each time you press Play, but that move only lasts for the test session and does not change the saved place.)
-4. Press Play. The stand-ins become the real models. They are matched by name, and Studio's ".001" endings are fine.
+4. Press Play. Character costume pieces and props (Pip, Tinker, Bramble, Lulu, Ollie and Big Bruno) now use the real models. They are matched by name, and Studio's ".001" endings are fine.
+
+   The pack has no models for the starter parts: the rusty grey **Scrap** costume, frames, cores, motors, eyes and voice boxes are always built from simple shapes. To see a model, buy a character piece at the shop Computer (Pip's pieces are the cheapest), open its crate and carry it or install it.
 5. Save the place.
 
 ## 4. Turn on saving
@@ -63,7 +67,7 @@ On a phone or tablet, tap the prompt that appears.
 
 ## 7. If something looks wrong
 
-- **Still seeing coloured shapes after importing:** the model must be named exactly `AnimatronicParts` and sit in ServerStorage. It must also have been imported as separate parts (no merging). Import again if needed, then press Play.
+- **Still seeing coloured shapes after importing:** only character pieces and props have models (Scrap starter parts, frames, cores, motors, eyes and voice boxes never do). If a character piece still looks like a block, the model must be named exactly `AnimatronicParts` and sit in ServerStorage, imported as separate parts (no merging). Import again if needed, then press Play.
 - **"Progress isn't being saved right now" note:** publish the place, then turn on "Enable Studio Access to API Services" (section 4).
 - **A part looks rotated or odd:** it is still playable. Note which part it is and tell Claude, and it can be fixed.
 - **Can't join, server full:** servers hold 6 players by design. Join another server.

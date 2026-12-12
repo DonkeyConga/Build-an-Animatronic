@@ -332,6 +332,8 @@ local Config = {
 	RECYCLE_CASH = 1,
 
 	STARTING_CASH = 0,
+	-- Studio test mode only (a Studio session that is not saving): enough to buy every model once.
+	STUDIO_TEST_CASH = 250000,
 	DATASTORE_NAME = "BuildAnAnimatronic_Profiles_v1",
 	STAR_THRESHOLDS = { 350, 5000, 300000, 1500000, 3500000 },
 
@@ -1731,6 +1733,16 @@ function ProfileSchema.reconcileInPlace(profile: Profile, carried: string?, pend
 	profile.crates = out.crates
 end
 
+-- Studio test mode: test cash and every star (via lifetime earnings) so every shop item can be
+-- bought straight away. Only Main calls this, and only for a Studio session that never saves.
+-- Never lowers cash or lifetime.
+function ProfileSchema.applyTestKit(profile: Profile)
+	local top = Config.STAR_THRESHOLDS[#Config.STAR_THRESHOLDS]
+	profile.cash = math.max(profile.cash, Config.STUDIO_TEST_CASH)
+	profile.lifetime = math.max(profile.lifetime, top)
+	profile.stars = #Config.STAR_THRESHOLDS
+end
+
 return ProfileSchema
 ]]></string>
           </Properties>
@@ -1744,10 +1756,12 @@ return ProfileSchema
 -- THE server entry point: create remotes, require services, init all, start all, then
 -- handle players. DataService hooks BindToClose itself; Main owns the PlayerRemoving teardown.
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Net = require(Shared.Net)
 local DataService = require(script.Parent.Data.DataService)
+local ProfileSchema = require(script.Parent.Data.ProfileSchema)
 local PartVisuals = require(script.Parent.Visuals.PartVisuals)
 
 Net.server()
@@ -1815,6 +1829,13 @@ local function onPlayerAdded(player: Player)
 	local profile = DataService.load(player)
 	if player.Parent == nil then
 		return
+	end
+	-- Studio test mode: a Studio session that never saves (e.g. an unpublished place) starts with
+	-- test cash and every star, so every part and model can be tried at once. Live games and
+	-- Studio sessions that save are untouched.
+	if RunService:IsStudio() and not DataService.isSaving(player) then
+		ProfileSchema.applyTestKit(profile)
+		print(`[Studio test mode] {player.Name}: progress isn't saved, so you start with ${profile.cash} and every star.`)
 	end
 	local handle = PlotService.assign(player) -- nil only if all plots are taken (cannot happen at MaxPlayers 6)
 	if handle then

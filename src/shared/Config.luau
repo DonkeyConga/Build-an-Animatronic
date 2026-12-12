@@ -38,6 +38,8 @@ local Config = {
 	RECYCLE_CASH = 1,
 
 	STARTING_CASH = 0,
+	-- Studio test mode only (a Studio session that is not saving): enough to buy every model once.
+	STUDIO_TEST_CASH = 250000,
 	DATASTORE_NAME = "BuildAnAnimatronic_Profiles_v1",
 	STAR_THRESHOLDS = { 350, 5000, 300000, 1500000, 3500000 },
 

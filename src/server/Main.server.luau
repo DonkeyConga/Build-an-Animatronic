@@ -2,10 +2,12 @@
 -- THE server entry point: create remotes, require services, init all, start all, then
 -- handle players. DataService hooks BindToClose itself; Main owns the PlayerRemoving teardown.
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Net = require(Shared.Net)
 local DataService = require(script.Parent.Data.DataService)
+local ProfileSchema = require(script.Parent.Data.ProfileSchema)
 local PartVisuals = require(script.Parent.Visuals.PartVisuals)
 
 Net.server()
@@ -73,6 +75,13 @@ local function onPlayerAdded(player: Player)
 	local profile = DataService.load(player)
 	if player.Parent == nil then
 		return
+	end
+	-- Studio test mode: a Studio session that never saves (e.g. an unpublished place) starts with
+	-- test cash and every star, so every part and model can be tried at once. Live games and
+	-- Studio sessions that save are untouched.
+	if RunService:IsStudio() and not DataService.isSaving(player) then
+		ProfileSchema.applyTestKit(profile)
+		print(`[Studio test mode] {player.Name}: progress isn't saved, so you start with ${profile.cash} and every star.`)
 	end
 	local handle = PlotService.assign(player) -- nil only if all plots are taken (cannot happen at MaxPlayers 6)
 	if handle then
