@@ -139,6 +139,7 @@ local fakeInstance: any = {
 				ClassName = class,
 				Triggered = fakeSignal(),
 				attrs = attrs,
+				Destroy = function(_self: any) end,
 				SetAttribute = function(_self: any, name: string, value: any)
 					attrs[name] = value
 				end,

@@ -20,7 +20,7 @@ local CarryService = require(Services.CarryService)
 local BotService = require(Services.BotService)
 local BuildService = require(Services.BuildService)
 local EconomyService = require(Services.EconomyService)
--- Task 13 adds NightService between EconomyService and VisitService.
+local NightService = require(Services.NightService)
 local VisitService = require(Services.VisitService)
 local ordered: { { init: () -> (), start: () -> () } } = {
 	PlotService,
@@ -31,6 +31,7 @@ local ordered: { { init: () -> (), start: () -> () } } = {
 	BotService,
 	BuildService,
 	EconomyService,
+	NightService,
 	VisitService,
 }
 

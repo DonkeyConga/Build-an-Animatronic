@@ -32,6 +32,9 @@ local owned: { [Player]: { [string]: boolean } } = {}
 local cancelMoves: { [string]: () -> () } = {}
 local builtListeners: { (Player, Bot, Model) -> () } = {}
 local changeListeners: { (Player) -> () } = {}
+local bringBackPrompts: { [string]: ProximityPrompt } = {}
+-- Set by NightService: a wandering bot must be reset before it can be moved (R28 note, Task 13).
+local wanderGuard: ((string) -> boolean)? = nil
 
 -- ---------------------------------------------------------------- pure rules
 
@@ -162,6 +165,18 @@ function BotService.onBuilt(fn: (Player, Bot, Model) -> ())
 	table.insert(builtListeners, fn)
 end
 
+function BotService.setWanderGuard(fn: ((string) -> boolean)?)
+	wanderGuard = fn
+end
+
+-- Shows or hides a deployed bot's "Bring back" prompt (hidden while it wanders). Never touches Enabled.
+function BotService.setBringBackActive(botId: string, active: boolean)
+	local prompt = bringBackPrompts[botId]
+	if prompt then
+		prompt:SetAttribute("Active", if active then nil else false)
+	end
+end
+
 function BotService.onChange(fn: (Player) -> ())
 	table.insert(changeListeners, fn)
 end
@@ -227,6 +242,7 @@ end
 
 local function destroyModel(botId: string)
 	stopMove(botId)
+	bringBackPrompts[botId] = nil
 	local model = models[botId]
 	if model then
 		models[botId] = nil
@@ -295,6 +311,7 @@ local function addBringBack(player: Player, bot: Bot, model: Model)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = anchor
 	CollectionService:AddTag(prompt, "OwnerOnly")
+	bringBackPrompts[botId] = prompt
 	prompt.Triggered:Connect(function(who: Player)
 		if not limiter:allow(who.UserId, "BringBack") then
 			return
@@ -466,6 +483,9 @@ function BotService.retrieve(player: Player, botId: unknown): Result
 	end
 	if bot.spot == STAND then
 		return { ok = false, reason = "It's already on the stand" }
+	end
+	if wanderGuard ~= nil and wanderGuard(bot.id) then
+		return { ok = false, reason = "It's wandering: reset it first" }
 	end
 	if BotService.standBot(profile) ~= nil then
 		return { ok = false, reason = "The stand is busy: bring that bot off first" }
