@@ -99,6 +99,26 @@ else
 	print("NOTE: Players.MaxPlayers is not serialised; set it to 6 in Studio Game Settings (manual step)")
 end
 
+-- Engine settings the game depends on (client Fx cache their lookups at setup; the map is small).
+local okStream, streaming = pcall(function()
+	return (workspace :: any).StreamingEnabled
+end)
+if okStream and streaming == false then
+	print("Workspace.StreamingEnabled = false")
+elseif okStream and streaming ~= nil then
+	check(false, `Workspace.StreamingEnabled is {streaming}, expected false`)
+else
+	print("NOTE: Workspace.StreamingEnabled is not serialised; turn it off in Studio (manual step)")
+end
+local okDestroy, destroyBehavior = pcall(function()
+	return tostring((workspace :: any).PlayerCharacterDestroyBehavior)
+end)
+if okDestroy and string.find(destroyBehavior, "Enabled", 1, true) then
+	print("Workspace.PlayerCharacterDestroyBehavior = Enabled")
+else
+	print("NOTE: Workspace.PlayerCharacterDestroyBehavior is not Enabled; set it in Studio Workspace properties (manual step)")
+end
+
 if failures > 0 then
 	print(`{failures} validation failure(s)`)
 	process.exit(1)

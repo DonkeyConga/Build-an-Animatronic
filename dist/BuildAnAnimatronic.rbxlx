@@ -824,7 +824,17 @@ end
 local FORBIDDEN = {
 	{ 0x00, 0x1F }, { 0x7F, 0x9F }, { 0xAD, 0xAD }, { 0x61C, 0x61C },
 	{ 0x200B, 0x200F }, { 0x202A, 0x202E }, { 0x2060, 0x206F }, { 0xFEFF, 0xFEFF },
+	{ 0xFFF9, 0xFFFB }, -- interlinear annotation
+	{ 0xE0000, 0xE007F }, -- tag characters
+	{ 0xFE00, 0xFE0E }, { 0xE0100, 0xE01EF }, { 0x180B, 0x180F }, -- variation selectors (FE0F, emoji, stays)
+	{ 0x115F, 0x1160 }, { 0x17B4, 0x17B5 }, { 0x3164, 0x3164 }, { 0xFFA0, 0xFFA0 }, -- invisible fillers
 }
+
+-- Combining marks: capped so a name cannot stack them into Zalgo text.
+local COMBINING = {
+	{ 0x0300, 0x036F }, { 0x1AB0, 0x1AFF }, { 0x1DC0, 0x1DFF }, { 0x20D0, 0x20FF }, { 0xFE20, 0xFE2F },
+}
+local MAX_MARKS_IN_A_ROW = 2
 
 -- Allowed inside a name but do not count as visible content.
 local BLANK = {
@@ -857,6 +867,21 @@ function Validate.botName(x: unknown): string?
 	local count = last - first + 1
 	if count < 1 or count > MAX_NAME_LENGTH then
 		return nil
+	end
+	local marks, run = 0, 0
+	for i = first, last do
+		if inRanges(codes[i], COMBINING) then
+			marks += 1
+			run += 1
+			if run > MAX_MARKS_IN_A_ROW then
+				return nil
+			end
+		else
+			run = 0
+		end
+	end
+	if marks * 3 > count then
+		return nil -- mostly marks
 	end
 	return utf8.char(table.unpack(codes, first, last))
 end
@@ -1016,7 +1041,12 @@ local AUTOSAVE_SECONDS = 60
 local CLOSE_WAIT_SECONDS = 25
 local LOCK_RETRIES = 4
 local LOCK_RETRY_WAIT = 5
-local PREVIOUS_RELEASE_WAIT = 30 -- longest a rejoin waits for the same user's final save
+-- A release is bounded: an in-flight autosave stops retrying as soon as `releasing` is set (it
+-- gives way within one 0.5 s sleep slice plus its current call), then the final save retries for at
+-- most FINAL_SAVE_SECONDS (inside CLOSE_WAIT_SECONDS, so BindToClose saves finish too). Worst case
+-- is about FINAL_SAVE_SECONDS + 1 s + one DataStore call. A rejoin waits longer than that.
+local FINAL_SAVE_SECONDS = 20
+local PREVIOUS_RELEASE_WAIT = 30
 
 local DataService = {}
 
@@ -1026,12 +1056,32 @@ local initialised = false
 local ready = false
 local states: { [Player]: State } = {}
 local releaseHooks: { (Player, Profile) -> () } = {}
+local snapshotHooks: { (Player, Profile) -> () } = {}
+local loading: { [Player]: number } = {} -- loads in flight -> start order
+local loadCounter = 0
+local closing = false
 
 local function warnf(msg: string)
 	warn("[DataService] " .. msg)
 end
 
-local function withRetry(fn: () -> ...any): boolean
+-- Sleeps in short slices so `stop` (if any) is noticed quickly; true when it fired.
+local function sleepUnless(seconds: number, stop: (() -> boolean)?): boolean
+	local left = seconds
+	while left > 0 do
+		if stop ~= nil and stop() then
+			return true
+		end
+		local slice = math.min(0.5, left)
+		task.wait(slice)
+		left -= slice
+	end
+	return stop ~= nil and stop()
+end
+
+-- Retries fn with backoff. Gives up between attempts when `stop` says so or `deadline` (os.clock)
+-- would pass.
+local function withRetry(fn: () -> ...any, stop: (() -> boolean)?, deadline: number?): boolean
 	local wait = 1
 	for attempt = 1, ATTEMPTS do
 		local ok, result = pcall(fn)
@@ -1040,7 +1090,13 @@ local function withRetry(fn: () -> ...any): boolean
 		end
 		warnf(`attempt {attempt}/{ATTEMPTS} failed: {tostring(result)}`)
 		if attempt < ATTEMPTS then
-			task.wait(wait)
+			if deadline ~= nil and os.clock() + wait > deadline then
+				warnf("retry deadline reached")
+				return false
+			end
+			if sleepUnless(wait, stop) then
+				return false
+			end
 			wait = math.min(wait * 2, 16)
 		end
 	end
@@ -1096,6 +1152,7 @@ local function setup()
 	ready = true
 
 	game:BindToClose(function()
+		closing = true
 		local pending = 0
 		for player in states do
 			pending += 1
@@ -1108,7 +1165,7 @@ local function setup()
 			return
 		end
 		local deadline = os.clock() + CLOSE_WAIT_SECONDS
-		while pending > 0 and os.clock() < deadline do
+		while (pending > 0 or next(loading) ~= nil) and os.clock() < deadline do
 			task.wait(0.2)
 		end
 	end)
@@ -1156,39 +1213,55 @@ end
 
 -- DataPolicy.lockBlocks never blocks this server's own JobId, so a player who leaves and rejoins
 -- the same server while the first session's final save is still in flight could read the
--- pre-final record and later autosave over the final one. So a load waits (bounded; other players'
--- loads are untouched, each load waits on its own thread) until every releasing state for the same
--- UserId on a different Player object has finished, and loads anyway after the timeout.
-local function waitForPreviousSession(player: Player)
+-- pre-final record and later autosave over the final one. So a load waits for every other entry
+-- with the same UserId (a live or releasing state, or an earlier load in flight). It is bounded
+-- (PREVIOUS_RELEASE_WAIT, longer than a release can take) and per load, so other players are not
+-- held up. Returns "ok", "gone" (the player left) or "timeout".
+local function waitForPreviousSession(player: Player, order: number): string
 	local deadline = os.clock() + PREVIOUS_RELEASE_WAIT
 	while true do
+		if player.Parent == nil then
+			return "gone"
+		end
 		local pending = false
-		for other, otherState in states do
-			if other ~= player and other.UserId == player.UserId and otherState.releasing then
+		for other in states do
+			if other ~= player and other.UserId == player.UserId then
+				pending = true
+				break
+			end
+		end
+		for other, otherOrder in loading do
+			if other ~= player and other.UserId == player.UserId and otherOrder < order then
 				pending = true
 				break
 			end
 		end
 		if not pending then
-			return
+			return "ok"
 		end
 		if os.clock() >= deadline then
-			warnf(`previous session of {player.Name} is still saving after {PREVIOUS_RELEASE_WAIT}s; loading anyway`)
-			return
+			return "timeout"
 		end
 		task.wait(0.1)
 	end
 end
 
--- Claims the session lock and loads the stored profile. Returns the live profile; on any
--- failure the player gets a fresh in-memory profile that is never saved.
-function DataService.load(player: Player): Profile
-	setup()
-	local existing = states[player]
-	if existing then
-		return existing.profile
-	end
+-- The player left after we claimed the lock: hand it back, touching nothing else (the stored
+-- profile and lastOnline stay as they were; offline earnings were never paid out this session).
+local function clearLockOnly(player: Player, dataStore: DataStore)
+	local jobId = game.JobId
+	withRetry(function()
+		dataStore:UpdateAsync(keyFor(player), function(old: any): any
+			local record: Record? = if type(old) == "table" then old else nil
+			if record == nil or type(record.lock) ~= "table" or record.lock.jobId ~= jobId then
+				return nil
+			end
+			return { lock = nil, profile = record.profile }
+		end)
+	end, nil, os.clock() + FINAL_SAVE_SECONDS)
+end
 
+local function loadInner(player: Player, order: number): Profile
 	local state: State = {
 		profile = ProfileSchema.new(),
 		loaded = false,
@@ -1200,15 +1273,33 @@ function DataService.load(player: Player): Profile
 	}
 
 	if memoryOnly or store == nil then
-		states[player] = state
+		if player.Parent ~= nil then -- a player who left during the startup probe is not tracked
+			states[player] = state
+		end
 		return state.profile
 	end
 	local dataStore: DataStore = store
 
-	waitForPreviousSession(player)
+	local waited = waitForPreviousSession(player, order)
+	if waited == "gone" then
+		return state.profile
+	end
+	if waited == "timeout" then
+		-- Never load a save this server may still overwrite: play in memory, never saved.
+		warnf(`previous session of {player.Name} is still saving after {PREVIOUS_RELEASE_WAIT}s; playing in memory`)
+		states[player] = state
+		return state.profile
+	end
+
+	local function gone(): boolean
+		return player.Parent == nil
+	end
 
 	local jobId = game.JobId
 	for attempt = 1, LOCK_RETRIES do
+		if gone() then
+			return state.profile
+		end
 		local blocked = false
 		local tooNew = false
 		local loadedProfile: Profile? = nil
@@ -1235,7 +1326,7 @@ function DataService.load(player: Player): Profile
 				loadedProfile = profile
 				return { lock = { jobId = jobId, time = now }, profile = snapshot(profile) }
 			end)
-		end)
+		end, gone)
 		if not ok then
 			break -- DataStore failing: play in memory, keep the real save untouched
 		end
@@ -1249,20 +1340,59 @@ function DataService.load(player: Player): Profile
 			state.lockOwned = true
 			break
 		end
-		if attempt < LOCK_RETRIES then
-			task.wait(LOCK_RETRY_WAIT)
+		if attempt < LOCK_RETRIES and sleepUnless(LOCK_RETRY_WAIT, gone) then
+			break
 		end
 	end
 
+	if gone() then
+		if state.loaded then
+			clearLockOnly(player, dataStore)
+		end
+		return state.profile
+	end
 	if not state.loaded then
 		warnf(`could not load {player.Name}: playing in memory, save is left untouched`)
 	end
 	states[player] = state
-
-	if player.Parent == nil then
+	if closing then
 		DataService.release(player)
 	end
 	return state.profile
+end
+
+-- Claims the session lock and loads the stored profile. Returns the live profile; on any
+-- failure the player gets a fresh in-memory profile that is never saved. A player who has
+-- already left gets a throwaway profile and no tracked state.
+function DataService.load(player: Player): Profile
+	setup()
+	local existing = states[player]
+	if existing then
+		return existing.profile
+	end
+	loadCounter += 1
+	loading[player] = loadCounter
+	local ok, result = pcall(loadInner, player, loadCounter)
+	loading[player] = nil
+	if not ok then
+		error(result, 0)
+	end
+	return result
+end
+
+-- The sanitised copy that is stored. Snapshot hooks add transient state (the part in hand) to
+-- the COPY only; after the release hooks have folded it into the live profile they add nothing.
+local function takeSnapshot(player: Player, profile: Profile): Profile
+	local copy = snapshot(profile)
+	for _, hook in snapshotHooks do
+		local ok, err = pcall(function()
+			hook(player, copy)
+		end)
+		if not ok then
+			warnf(`snapshot hook failed for {player.Name}: {tostring(err)}`)
+		end
+	end
+	return copy
 end
 
 local function write(player: Player, state: State, release: boolean)
@@ -1293,10 +1423,12 @@ local function write(player: Player, state: State, release: boolean)
 			end
 			return {
 				lock = if release then nil else { jobId = jobId, time = now },
-				profile = snapshot(state.profile),
+				profile = takeSnapshot(player, state.profile),
 			}
 		end)
-	end)
+	end, if release then nil else function(): boolean
+		return state.releasing -- an autosave gives way to the final save at once
+	end, if release then os.clock() + FINAL_SAVE_SECONDS else nil)
 	state.saving = false
 	if lostLock then
 		state.lockOwned = false
@@ -1320,6 +1452,12 @@ end
 -- yield and must be idempotent; a hook that errors is skipped and never blocks the save.
 function DataService.onRelease(hook: (Player, Profile) -> ())
 	table.insert(releaseHooks, hook)
+end
+
+-- Registers a hook run for every save snapshot: it may add transient state to the COPY it is
+-- given (never the live profile). Must not yield; an error in one is logged and skipped.
+function DataService.onSnapshot(hook: (Player, Profile) -> ())
+	table.insert(snapshotHooks, hook)
 end
 
 -- Final save, clears the lock, and forgets the player. Whoever calls it (Main's PlayerRemoving
@@ -1650,11 +1788,27 @@ local function onPlayerAdded(player: Player)
 	end
 	local handle = PlotService.assign(player) -- nil only if all plots are taken (cannot happen at MaxPlayers 6)
 	if handle then
-		PlotService.updateSign(player, profile.stars, #profile.bots)
-		CarryService.watch(player)
-		DeliveryService.load(player) -- a visible crate for every profile.crates entry
-		BotService.spawnAll(player) -- every saved bot at its stand or spot
-		EconomyService.join(player) -- offline pay, Barrier, stars and goals caught up, first State
+		-- Each step is isolated (R35 style): one failure warns with a traceback and never skips the rest.
+		local function step(name: string, fn: () -> ())
+			xpcall(fn, function(err: any)
+				warn(`[Main] join step {name} failed for {player.Name}: {tostring(err)}\n{debug.traceback()}`)
+			end)
+		end
+		step("updateSign", function()
+			PlotService.updateSign(player, profile.stars, #profile.bots)
+		end)
+		step("CarryService.watch", function()
+			CarryService.watch(player)
+		end)
+		step("DeliveryService.load", function()
+			DeliveryService.load(player) -- a visible crate for every profile.crates entry
+		end)
+		step("BotService.spawnAll", function()
+			BotService.spawnAll(player) -- every saved bot at its stand or spot
+		end)
+		step("EconomyService.join", function()
+			EconomyService.join(player) -- offline pay, Barrier, stars and goals caught up, first State
+		end)
 	end
 	player.CharacterAdded:Connect(function(character)
 		teleportToSpawn(player, character)
@@ -1714,11 +1868,13 @@ local TWEEN_SERVICE = "TweenService"
 local STAND = "Stand"
 local FIRST_FREE: { string } = { "Stand", "Pad1", "Pad2", "Pad3", "Pad4", "Stage1", "Stage2", "Stage3" }
 
-local limiter = Validate.RateLimiter.new(5, 5)
+-- Bring back rebuilds a model (~50 instances): about 2/s, burst 3.
+local limiter = Validate.RateLimiter.new(2, 3)
 local models: { [string]: Model } = {}
 local owned: { [Player]: { [string]: boolean } } = {}
 local cancelMoves: { [string]: () -> () } = {}
 local builtListeners: { (Player, Bot, Model) -> () } = {}
+local deletedListeners: { (Player, string) -> () } = {}
 local changeListeners: { (Player) -> () } = {}
 local bringBackPrompts: { [string]: ProximityPrompt } = {}
 -- Set by NightService: a wandering bot must be reset before it can be moved (R28 note, Task 13).
@@ -1851,6 +2007,11 @@ end
 
 function BotService.onBuilt(fn: (Player, Bot, Model) -> ())
 	table.insert(builtListeners, fn)
+end
+
+-- Runs after a bot record is deleted (frame removed), so services can drop per-bot state.
+function BotService.onDeleted(fn: (Player, string) -> ())
+	table.insert(deletedListeners, fn)
 end
 
 function BotService.setWanderGuard(fn: ((string) -> boolean)?)
@@ -2089,6 +2250,11 @@ function BotService.delete(player: Player, bot: Bot): boolean
 	if mine then
 		mine[bot.id] = nil
 	end
+	for _, fn in deletedListeners do
+		xpcall(fn, function(err: any)
+			warn("[BotService] delete listener failed: " .. tostring(err))
+		end, player, bot.id)
+	end
 	PlotService.updateSign(player, profile.stars, #profile.bots)
 	fireChange(player)
 	return true
@@ -2270,6 +2436,16 @@ type PromptSet = {
 }
 
 local limiter = Validate.RateLimiter.new(5, 5)
+-- Install, Remove and Deploy each rebuild a ~50-instance model: about 2/s, burst 3.
+local rebuildLimiter = Validate.RateLimiter.new(2, 3)
+local REBUILDS: { [string]: boolean } = { Install = true, Remove = true, Deploy = true }
+
+local function allow(userId: number, key: string): boolean
+	if REBUILDS[key] then
+		return rebuildLimiter:allow(userId, key)
+	end
+	return limiter:allow(userId, key)
+end
 local renameLimiter = Validate.RateLimiter.new(1, 2)
 local promptSets: { [Model]: PromptSet } = {}
 local beams: { [Model]: Beam } = {}
@@ -2715,7 +2891,7 @@ end
 
 local function guarded(prompt: ProximityPrompt, part: Instance, key: string, action: (Player) -> Result)
 	prompt.Triggered:Connect(function(player: Player)
-		if not limiter:allow(player.UserId, key) then
+		if not allow(player.UserId, key) then
 			return
 		end
 		if not PlotService.owns(player, part) then
@@ -2738,7 +2914,7 @@ local function attachRemovers(_player: Player, bot: Bot, model: Model)
 			detector.MaxActivationDistance = 12
 			detector.Parent = part
 			detector.MouseClick:Connect(function(who: Player)
-				if not limiter:allow(who.UserId, "Remove") then
+				if not allow(who.UserId, "Remove") then
 					return
 				end
 				if not PlotService.owns(who, part) then
@@ -2752,7 +2928,7 @@ end
 
 local function remote(name: string, handler: (Player, unknown) -> Result)
 	Net.fn(name).OnServerInvoke = function(player: Player, arg: unknown): any
-		if not limiter:allow(player.UserId, name) then
+		if not allow(player.UserId, name) then
 			return { ok = false, reason = "Slow down" }
 		end
 		return handler(player, arg)
@@ -2792,6 +2968,7 @@ function BuildService.start()
 		end
 		renaming[player] = nil
 		limiter:forget(player.UserId)
+		rebuildLimiter:forget(player.UserId)
 		renameLimiter:forget(player.UserId)
 	end)
 
@@ -3013,6 +3190,11 @@ function CarryService.start()
 			CarryService.store(player) -- takes no arguments; anything sent is ignored
 		end
 	end)
+	-- Autosaves include the part in hand (once), in the snapshot copy only. After the release hook
+	-- below has taken the hand, this adds nothing.
+	DataService.onSnapshot(function(player: Player, copy: Profile)
+		ProfileSchema.reconcileInPlace(copy, CarryService.peek(player), {})
+	end)
 	-- Runs inside DataService.release before the final save: no yields, idempotent.
 	DataService.onRelease(function(player: Player, profile: Profile)
 		local carried = CarryService.take(player)
@@ -3132,7 +3314,7 @@ end
 
 local function slotCFrame(player: Player, slot: number, height: number): CFrame?
 	local handle = PlotService.get(player)
-	local zone = handle and handle.marker("DeliveryZone")
+	local zone = handle and handle.findMarker("DeliveryZone")
 	if zone == nil or not zone:IsA("BasePart") then
 		return nil
 	end
@@ -4426,6 +4608,7 @@ local wandering: { [string]: Wanderer } = {}
 local byPlayer: { [Player]: { [string]: boolean } } = {}
 local occupied: { [Model]: { [any]: string } } = {}
 local rebootPrompts: { [string]: ProximityPrompt } = {}
+local floorCache: { [Model]: Instance } = {} -- plot -> its PizzeriaFloor (a recursive search)
 local inNight = false
 local lastPhase = ""
 local lastLeft = -1
@@ -4470,7 +4653,13 @@ NightService.world = {
 		if folder == nil then
 			return out
 		end
-		local floor = plot:FindFirstChild("PizzeriaFloor", true)
+		local floor: Instance? = floorCache[plot]
+		if floor == nil then
+			floor = plot:FindFirstChild("PizzeriaFloor", true)
+			if floor ~= nil then
+				floorCache[plot] = floor
+			end
+		end
 		for _, child in folder:GetChildren() do
 			if child:IsA("BasePart") then
 				local part = child :: BasePart
@@ -4595,11 +4784,10 @@ function NightService.applyDawn(bots: { Bot }, isWandering: (string) -> boolean)
 	return count
 end
 
--- The Reboot fee: two minutes of this bot's normal (unglitched, daytime) income at its spot. A
--- bot on the stand is priced as a stage bot so bringing it back never makes a reboot cheaper.
+-- The Reboot fee: two minutes of this bot's normal (unglitched, daytime) STAGE income, wherever
+-- it stands now, so bringing a bot back and putting it on a pad never makes a reboot cheaper.
 function NightService.rebootFee(bot: Bot): number
-	local kind = if string.sub(bot.spot, 1, 3) == "Pad" then "Pad" else "Stage"
-	local rate = Economy.incomePerMinute(BotRules.showpower(bot.parts, false), kind, false)
+	local rate = Economy.incomePerMinute(BotRules.showpower(bot.parts, false), "Stage", false)
 	return math.max(0, Economy.rebootCost(rate))
 end
 
@@ -5046,7 +5234,19 @@ function NightService.wire()
 		end
 	end)
 
-	DataService.onRelease(function(player: Player, _profile: Profile)
+	-- A deleted bot leaves no wander state or Reboot prompt behind.
+	BotService.onDeleted(function(_player: Player, botId: string)
+		local entry = wandering[botId]
+		if entry then
+			forget(entry)
+		end
+		removeReboot(botId)
+	end)
+
+	DataService.onRelease(function(player: Player, profile: Profile)
+		for _, bot in profile.bots do
+			removeReboot(bot.id) -- every bot, not just the wanderers
+		end
 		local mine = byPlayer[player]
 		if mine then
 			for botId in mine do
@@ -5107,7 +5307,8 @@ export type PlotHandle = {
 	index: number,
 	model: Model,
 	owner: Player,
-	marker: (name: string) -> Instance,
+	marker: (name: string) -> Instance, -- asserts the marker exists
+	findMarker: (name: string) -> Instance?, -- nil when the marker is missing
 }
 
 local PlotService = {}
@@ -5181,6 +5382,9 @@ function PlotService.assign(player: Player): PlotHandle?
 					local found = model:FindFirstChild(name, true)
 					assert(found, "plot " .. index .. " has no marker " .. name)
 					return found
+				end,
+				findMarker = function(name: string): Instance?
+					return model:FindFirstChild(name, true)
 				end,
 			}
 			byPlayer[player] = handle
@@ -10378,6 +10582,8 @@ return Widgets
     <Properties>
       <string name="Name">Workspace</string>
       <bool name="NeedsPivotMigration">false</bool>
+      <token name="PlayerCharacterDestroyBehavior">2</token>
+      <bool name="StreamingEnabled">false</bool>
     </Properties>
     <Item class="Folder" referent="69">
       <Properties>

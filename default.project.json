@@ -33,6 +33,10 @@
 			"$className": "Workspace",
 			"Map": {
 				"$path": "map/Map.model.json"
+			},
+			"$properties": {
+				"StreamingEnabled": false,
+				"PlayerCharacterDestroyBehavior": "Enabled"
 			}
 		},
 		"Lighting": {
