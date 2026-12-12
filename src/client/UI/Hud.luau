@@ -273,14 +273,14 @@ function Hud.start(layer: Instance)
 		end
 	end)
 
-	-- G stores the carried part, unless a text box has focus or nothing is carried.
+	-- G (or the left trigger on a gamepad) stores the carried part, unless a text box has focus or nothing is carried.
 	ContextActionService:BindAction("StoreCarried", function(_name: string, inputState: Enum.UserInputState): Enum.ContextActionResult
 		if inputState ~= Enum.UserInputState.Begin or UserInputService:GetFocusedTextBox() ~= nil or carriedId() == nil then
 			return Enum.ContextActionResult.Pass
 		end
 		storeCarried()
 		return Enum.ContextActionResult.Sink
-	end, false, Enum.KeyCode.G)
+	end, false, Enum.KeyCode.G, Enum.KeyCode.ButtonL2)
 
 	local sinceClock = 0
 	RunService.Heartbeat:Connect(function(dt: number)

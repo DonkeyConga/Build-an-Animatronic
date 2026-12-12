@@ -34,18 +34,31 @@ The place file already asks for 6 players. The published experience has its own 
 
 ## 6. Controls
 
-Walk up to something and a prompt appears. The key is shown on the prompt.
+Walk up to something and a prompt appears. The key is shown on the prompt. Where no key is listed, use E (X button on a gamepad).
 
-| What | Keyboard | Gamepad |
-| --- | --- | --- |
-| Open a crate, open the Computer or Shelf, Reset a wandering bot, Applaud on a stage, Open pizzeria, Fuse box, Bring back, Plug in, Power on, build stand | E | X button |
-| Deploy a bot | F | Y button |
-| Eye color | R | Left bumper |
-| Name a bot | H | Right bumper |
-| Reboot a glitched bot | T | Right trigger |
-| Store the part you carry | G (or the Store button at the bottom of the screen) | Tap the Store button on screen |
+| Where you are | Prompt you'll see | Keyboard | Gamepad |
+| --- | --- | --- | --- |
+| **In your workshop** | Computer (the shop) | E | X |
+| | Shelf (your stored parts) | E | X |
+| | Open (a crate) | E | X |
+| | Recycle (an empty box, gives $1) | E | X |
+| | Bring back (a bot that wandered off) | E | X |
+| **At the build stand** | Build stand (carry a part here to install it) | E | X |
+| | Deploy | F | Y |
+| | Eye color | R | LB |
+| | Name bot | H | RB |
+| | Plug in (wall socket) | E | X |
+| | Power on (lever) | E | X |
+| **Pizzeria** | Open pizzeria (Grand Opening sign) | E | X |
+| | Fuse box | E | X |
+| **At night** | Reset (a wandering bot) | E | X |
+| | Reboot (a glitched bot) | T | RT |
+| **Visiting** | Applaud (on someone else's stage) | E | X |
+| **Carrying a part** | Store | G | LT |
 
-On a phone or tablet, tap the prompt that appears. The Store button on the screen works the same way.
+You can also tap the Store button at the bottom of the screen.
+
+On a phone or tablet, tap the prompt that appears.
 
 ## 7. If something looks wrong
 
@@ -53,4 +66,4 @@ On a phone or tablet, tap the prompt that appears. The Store button on the scree
 - **"Progress isn't being saved" note:** publish the place, then turn on "Enable Studio Access to API Services" (section 4).
 - **A part looks rotated or odd:** it is still playable. Note which part it is and tell Claude, and it can be fixed.
 - **Can't join, server full:** servers hold 6 players by design. Join another server.
-- **Nothing happens when I press a key:** stand close to the thing and look for the prompt. Prompts only appear for your own workshop, except visiting and applause.
+- **Nothing happens when I press a key:** stand close to the thing and look for the prompt. Most prompts only appear in your own workshop. On someone else's stage you'll see Applaud.
