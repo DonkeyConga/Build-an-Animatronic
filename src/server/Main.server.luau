@@ -51,10 +51,18 @@ local function teleportToSpawn(player: Player, character: Model)
 	if not spawn:IsA("BasePart") then
 		return
 	end
-	-- CharacterAdded fires before the character is parented; wait for it to exist in the world.
+	-- CharacterAdded can fire before the character is parented; wait (bounded) for it to reach the
+	-- world. A character that never arrives (destroyed or replaced) is skipped after the wait.
 	task.defer(function()
+		local deadline = os.clock() + 5
+		while character.Parent == nil and os.clock() < deadline do
+			task.wait()
+		end
+		if character.Parent == nil then
+			return
+		end
 		local root = character:WaitForChild("HumanoidRootPart", 5)
-		if root == nil or character.Parent == nil then
+		if root == nil or not character:IsDescendantOf(workspace) then
 			return
 		end
 		character:PivotTo(spawn.CFrame + Vector3.new(0, 4, 0))
