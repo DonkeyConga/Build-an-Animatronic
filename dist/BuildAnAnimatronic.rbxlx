@@ -295,11 +295,11 @@ return Characters
           <string name="Source"><![CDATA[--!strict
 -- Tunable constants. Rates come from the design spec; Task 3 tunes prices.
 local Config = {
+	-- Informational: default.project.json sets the real Players.MaxPlayers and tools/validate_place.luau checks it is 6.
 	MAX_PLAYERS = 6,
 	PLOT_COUNT = 6,
 	PAD_COUNT = 4,
 	STAGE_SPOT_COUNT = 3,
-	BUILD_STAND_COUNT = 1,
 
 	SIZE_SCALE = { Small = 0.75, Standard = 1.0, Giant = 1.5 },
 
@@ -495,7 +495,6 @@ Net.FUNCTIONS = {
 	"SetEyeColor",
 	"RenameBot",
 	"UpgradeFuse",
-	"BuyPizzeria",
 	"GetState",
 }
 
@@ -964,6 +963,9 @@ return Validate
 local DataPolicy = {}
 
 DataPolicy.LOCK_STALE_SECONDS = 15 * 60
+-- A lock with an empty jobId was written from Studio (no server job); a stopped test session
+-- never releases it, so it goes stale much sooner than a live server's lock.
+DataPolicy.STUDIO_LOCK_STALE_SECONDS = 2 * 60
 
 export type SaveState = { loaded: boolean, memoryOnly: boolean, lockOwned: boolean }
 export type Lock = { jobId: string, time: number }
@@ -986,7 +988,8 @@ function DataPolicy.lockBlocks(lock: Lock?, myJobId: string, now: number): boole
 	if type(lock.time) ~= "number" then
 		return false
 	end
-	return now - lock.time < DataPolicy.LOCK_STALE_SECONDS
+	local stale = if lock.jobId == "" then DataPolicy.STUDIO_LOCK_STALE_SECONDS else DataPolicy.LOCK_STALE_SECONDS
+	return now - lock.time < stale
 end
 
 -- True when a startup probe error means DataStores can never work here (unpublished place,
@@ -1042,6 +1045,7 @@ type Record = { lock: DataPolicy.Lock?, profile: any }
 local ATTEMPTS = 5
 local AUTOSAVE_SECONDS = 60
 local CLOSE_WAIT_SECONDS = 25
+local STUDIO_CLOSE_WAIT_SECONDS = 5
 local LOCK_RETRIES = 4
 local LOCK_RETRY_WAIT = 5
 -- A release is bounded: an in-flight autosave stops retrying as soon as `releasing` is set (it
@@ -1166,10 +1170,8 @@ local function setup()
 				pending -= 1
 			end)
 		end
-		if RunService:IsStudio() then
-			return
-		end
-		local deadline = os.clock() + CLOSE_WAIT_SECONDS
+		-- Studio waits briefly for the final saves too (a stopped test must not leave a lock behind).
+		local deadline = os.clock() + if RunService:IsStudio() then STUDIO_CLOSE_WAIT_SECONDS else CLOSE_WAIT_SECONDS
 		while (pending > 0 or next(loading) ~= nil) and os.clock() < deadline do
 			task.wait(0.2)
 		end
@@ -1537,6 +1539,8 @@ export type Profile = {
 
 local ProfileSchema = {}
 
+-- Removing or renaming a catalog part id needs a VERSION bump AND a rename map in `migrate`:
+-- migrate drops ids it does not know, so a bare rename would silently delete players' parts.
 ProfileSchema.VERSION = 1
 
 local SLOTS: { [string]: boolean } = {
@@ -1690,6 +1694,10 @@ function ProfileSchema.migrate(raw: any): Profile
 			end
 		end
 		profile.crates = crates
+	else
+		-- A stored profile with no crate list has none pending; only a brand-new profile gets the
+		-- starter crates (ProfileSchema.new).
+		profile.crates = {}
 	end
 
 	return profile
@@ -1782,9 +1790,17 @@ local function teleportToSpawn(player: Player, character: Model)
 		return
 	end
 	local spawn = handle.marker("Spawn")
-	if spawn:IsA("BasePart") then
-		character:PivotTo(spawn.CFrame + Vector3.new(0, 4, 0))
+	if not spawn:IsA("BasePart") then
+		return
 	end
+	-- CharacterAdded fires before the character is parented; wait for it to exist in the world.
+	task.defer(function()
+		local root = character:WaitForChild("HumanoidRootPart", 5)
+		if root == nil or character.Parent == nil then
+			return
+		end
+		character:PivotTo(spawn.CFrame + Vector3.new(0, 4, 0))
+	end)
 end
 
 local function onPlayerAdded(player: Player)
@@ -3664,6 +3680,10 @@ local lastPhase = "Day"
 local nightModule: any = nil
 local nightLooked = false
 EconomyService.world = {
+	-- Wall-clock seconds (what lastOnline is stamped with); specs pin it.
+	time = function(): number
+		return os.time()
+	end,
 	now = function(): number
 		return Workspace:GetServerTimeNow()
 	end,
@@ -4019,6 +4039,11 @@ local function attachBarrier(plot: Model, barrier: Instance)
 	if sign == nil then
 		return
 	end
+	-- The sign shows the unlock star and price (spec 5.1); skipped silently if the label is missing.
+	local priceLabel = sign:FindFirstChild("Price", true)
+	if priceLabel and priceLabel:IsA("TextLabel") then
+		priceLabel.Text = `★{Config.PIZZERIA.stars} · ${Config.PIZZERIA.price}`
+	end
 	local prompt = addPrompt(sign, "Grand Opening", "Open pizzeria", Enum.KeyCode.E)
 	barrierPrompts[plot] = prompt
 	prompt.Triggered:Connect(function(who: Player)
@@ -4143,7 +4168,7 @@ function EconomyService.join(player: Player)
 	end
 	session.joined = true
 
-	local now = os.time()
+	local now = EconomyService.world.time()
 	local cash, away = EconomyService.offlinePayout(profile.lastOnline, profile.lastRate, now)
 	if cash > 0 then
 		EconomyService.credit(player, cash, true)
@@ -4237,9 +4262,6 @@ function EconomyService.start()
 		end
 	end
 
-	Net.fn("BuyPizzeria").OnServerInvoke = function(player: Player, _arg: unknown): any
-		return EconomyService.buyPizzeria(player)
-	end
 	Net.fn("UpgradeFuse").OnServerInvoke = function(player: Player, _arg: unknown): any
 		return EconomyService.upgradeFuse(player)
 	end
@@ -5308,6 +5330,7 @@ return NightService
 -- Assigns each player one of the six plots in Workspace.Map.Plots, marks it with OwnerUserId
 -- and keeps the plot sign up to date.
 local Workspace = game:GetService("Workspace")
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
 export type PlotHandle = {
 	index: number,
@@ -5319,7 +5342,7 @@ export type PlotHandle = {
 
 local PlotService = {}
 
-local PLOT_COUNT = 6
+local PLOT_COUNT = Config.PLOT_COUNT
 local FREE_TEXT = "For rent"
 
 local plots: { Model } = {}
@@ -5499,6 +5522,7 @@ return PlotService
 -- prices, stars and balances all come from the server's catalog and profile.
 local Shared = game:GetService("ReplicatedStorage").Shared
 local CollectionService = game:GetService("CollectionService")
+local BotRules = require(Shared.BotRules)
 local Economy = require(Shared.Economy)
 local Net = require(Shared.Net)
 local PartCatalog = require(Shared.PartCatalog)
@@ -5537,8 +5561,23 @@ function ShopService.checkout(profile: Profile, partId: string): (boolean, strin
 	return true, nil
 end
 
--- Pure sell rule: one part from the inventory for its sell price (whole dollars).
+-- True when the profile owns at least one bot whose parts pass BotRules.checkBoot.
+function ShopService.hasWorkingBot(profile: Profile): boolean
+	for _, bot in profile.bots do
+		local bootable = BotRules.checkBoot(bot.parts)
+		if bootable then
+			return true
+		end
+	end
+	return false
+end
+
+-- Pure sell rule: one part from the inventory for its sell price (whole dollars). Refused until the
+-- player owns a working bot, so the free starter kit can't be sold into a soft-lock.
 function ShopService.sell(profile: Profile, partId: string): (boolean, string?)
+	if not ShopService.hasWorkingBot(profile) then
+		return false, "Build a working bot before selling parts"
+	end
 	if not ProfileSchema.removePart(profile, partId) then
 		return false, "You don't have that part"
 	end
@@ -5780,6 +5819,8 @@ function VisitService.applaud(visitor: Player, where: Instance): Result
 	if ownerPay >= 1 then
 		EconomyService.credit(owner, ownerPay, true)
 		toast(owner, `{visitor.DisplayName} applauded your stage: +${ownerPay}`)
+		-- The owner alone sees the amount pop up (everyone else gets the plain applause effect below).
+		Net.ev("Fx"):FireClient(owner, { kind = "applause", plot = handle.index, amount = ownerPay })
 	end
 	-- A tip is pocket money, not earnings: it never counts toward stars.
 	EconomyService.credit(visitor, tip, false)
@@ -8538,7 +8579,7 @@ local function refresh()
 	local view = Logic.fuseView(snapshot)
 	levelLabel.Text = "Level " .. view.level .. ": " .. Logic.formatNumber(view.capacity) .. " W"
 	drawLabel.Text = "Drawing " .. Logic.formatNumber(snapshot.circuitDraw) .. " of " .. Logic.formatNumber(view.capacity) .. " W"
-	drawBar.set(view.drawFraction, if view.overloaded then Theme.RED else Theme.GOOD)
+	drawBar.set(view.drawFraction, Theme.GOOD)
 	if view.cost and view.nextCapacity then
 		nextLabel.Text = "Next level: " .. Logic.formatNumber(view.nextCapacity) .. " W for " .. Logic.money(view.cost)
 		upgrade.setText("Upgrade " .. Logic.money(view.cost))
@@ -9043,7 +9084,8 @@ function Hud.start(layer: Instance)
 	end
 
 	Net.ev("Fx").OnClientEvent:Connect(function(event: unknown)
-		if type(event) == "table" and (event :: any).kind == "income" then
+		local kind = if type(event) == "table" then (event :: any).kind else nil
+		if kind == "income" or kind == "applause" then
 			local amount = (event :: any).amount
 			if type(amount) == "number" and amount >= 1 then
 				spawnPop(amount)
@@ -9051,14 +9093,14 @@ function Hud.start(layer: Instance)
 		end
 	end)
 
-	-- G stores the carried part, unless a text box has focus or nothing is carried.
+	-- G (or the left trigger on a gamepad) stores the carried part, unless a text box has focus or nothing is carried.
 	ContextActionService:BindAction("StoreCarried", function(_name: string, inputState: Enum.UserInputState): Enum.ContextActionResult
 		if inputState ~= Enum.UserInputState.Begin or UserInputService:GetFocusedTextBox() ~= nil or carriedId() == nil then
 			return Enum.ContextActionResult.Pass
 		end
 		storeCarried()
 		return Enum.ContextActionResult.Sink
-	end, false, Enum.KeyCode.G)
+	end, false, Enum.KeyCode.G, Enum.KeyCode.ButtonL2)
 
 	local sinceClock = 0
 	RunService.Heartbeat:Connect(function(dt: number)
@@ -9124,6 +9166,16 @@ export type Snapshot = {
 }
 
 export type PartDef = Types.PartDef
+
+-- Rows needed to lay `count` tabs out `perRow` to a row (the shop wraps its 10 tabs into two).
+function Logic.tabRows(count: number, perRow: number): number
+	return math.max(1, math.ceil(count / perRow))
+end
+
+-- Width of one tab when `perRow` share a bar `barWidth` wide with `gap` between them.
+function Logic.tabWidth(barWidth: number, perRow: number, gap: number): number
+	return (barWidth - gap * (perRow - 1)) / perRow
+end
 
 Logic.KINDS = { "Frame", "Core", "Motor", "Eyes", "Voice", "Head", "Body", "Arm", "Leg", "Prop" } :: { string }
 Logic.NAME_MAX = 20
@@ -9356,7 +9408,7 @@ end
 
 -- ---------------------------------------------------------------- fuse box
 
-export type FuseView = { level: number, capacity: number, nextCapacity: number?, cost: number?, drawFraction: number, overloaded: boolean }
+export type FuseView = { level: number, capacity: number, nextCapacity: number?, cost: number?, drawFraction: number }
 
 function Logic.fuseView(snapshot: Snapshot): FuseView
 	local next: number? = nil
@@ -9370,7 +9422,6 @@ function Logic.fuseView(snapshot: Snapshot): FuseView
 		nextCapacity = next,
 		cost = snapshot.fuseCost,
 		drawFraction = math.clamp(fraction, 0, 1),
-		overloaded = snapshot.circuitDraw > snapshot.fuseCapacity,
 	}
 end
 
@@ -9399,7 +9450,7 @@ end
 -- Which notice, if any, the HUD shows about saving.
 function Logic.saveNotice(memoryOnly: boolean, saving: boolean): string?
 	if memoryOnly then
-		return "Progress isn't being saved (unpublished place)"
+		return "Progress isn't being saved right now"
 	end
 	if not saving then
 		return "Saving is paused"
@@ -9655,6 +9706,8 @@ local Shelf = {}
 
 local u = Theme.u
 
+local CONFIRM_SECONDS = 3
+
 local list: ScrollingFrame
 local emptyLabel: TextLabel
 local hint: TextLabel
@@ -9703,8 +9756,26 @@ local function buildRow(row: Logic.ShelfRow, order: number): Frame
 	take.instance.AnchorPoint = Vector2.new(1, 0.5)
 	take.instance.Position = UDim2.new(1, -u(15), 0.5, 0)
 	take.setEnabled(row.canTake)
-	local sell = Widgets.button(frame, { text = "Sell " .. Logic.money(row.sellPrice), kind = "secondary", onClick = function()
-		act("SellPart", row.id, false)
+	-- Selling needs a second tap within CONFIRM_SECONDS ("Sell $X" -> "Sure? $X", then back).
+	local sellText = "Sell " .. Logic.money(row.sellPrice)
+	local armedAt = 0
+	local sell: Widgets.Button
+	sell = Widgets.button(frame, { text = sellText, kind = "secondary", onClick = function()
+		local now = os.clock()
+		if armedAt > 0 and now - armedAt <= CONFIRM_SECONDS then
+			armedAt = 0
+			sell.setText(sellText)
+			act("SellPart", row.id, false)
+			return
+		end
+		armedAt = now
+		sell.setText("Sure? " .. Logic.money(row.sellPrice))
+		task.delay(CONFIRM_SECONDS, function()
+			if armedAt == now then
+				armedAt = 0
+				sell.setText(sellText)
+			end
+		end)
 	end, width = u(14), size = 18 })
 	sell.instance.Name = "Sell"
 	sell.instance.AnchorPoint = Vector2.new(1, 0.5)
@@ -9928,7 +9999,7 @@ function Shop.start(layer: Instance)
 	content.Name = "Content"
 	content.BackgroundTransparency = 1
 	content.LayoutOrder = 3
-	content.Size = UDim2.new(1, 0, 1, -(Theme.BUTTON_HEIGHT + u(2) + 28))
+	content.Size = UDim2.new(1, 0, 1, -(tabs.height + u(2) + 28))
 	content.Parent = body
 
 	State.changed:Connect(refresh)
@@ -10220,6 +10291,7 @@ return Toasts
 -- modal panel. Everything is built from code; layouts use UIListLayout/UIGridLayout + UIPadding.
 local TweenService = game:GetService("TweenService")
 
+local Logic = require(script.Parent.Logic)
 local Theme = require(script.Parent.Theme)
 
 local Widgets = {}
@@ -10398,23 +10470,30 @@ end
 -- ---------------------------------------------------------------- tab bar
 
 export type TabBar = {
-	frame: ScrollingFrame,
+	frame: Frame,
+	height: number,
 	select: (id: string) -> (),
 }
 
--- Horizontally scrolling tabs; calls onSelect(id) when the player picks one.
+local TAB_PER_ROW = 5
+local TAB_GAP = 8
+
+-- Tabs wrap into rows of TAB_PER_ROW so every one stays on screen at the 0.7 minimum UI scale;
+-- each is as tall as a button, so it keeps the 44 px touch target. Calls onSelect(id) on a pick.
 function Widgets.tabBar(parent: Instance, ids: { string }, onSelect: (id: string) -> ()): TabBar
-	local bar = Instance.new("ScrollingFrame")
+	local rows = Logic.tabRows(#ids, TAB_PER_ROW)
+	local height = rows * Theme.BUTTON_HEIGHT + (rows - 1) * TAB_GAP
+	local bar = Instance.new("Frame")
 	bar.Name = "Tabs"
 	bar.BackgroundTransparency = 1
 	bar.BorderSizePixel = 0
-	bar.ScrollBarThickness = 0
-	bar.ScrollingDirection = Enum.ScrollingDirection.X
-	bar.AutomaticCanvasSize = Enum.AutomaticSize.X
-	bar.CanvasSize = UDim2.new()
-	bar.Size = UDim2.new(1, 0, 0, Theme.BUTTON_HEIGHT)
+	bar.Size = UDim2.new(1, 0, 0, height)
 	bar.Parent = parent
-	Widgets.list(bar, 1, true)
+	local grid = Instance.new("UIGridLayout")
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.CellPadding = UDim2.fromOffset(TAB_GAP, TAB_GAP)
+	grid.CellSize = UDim2.new(1 / TAB_PER_ROW, -TAB_GAP * (TAB_PER_ROW - 1) / TAB_PER_ROW, 0, Theme.BUTTON_HEIGHT)
+	grid.Parent = bar
 
 	local buttons: { [string]: TextButton } = {}
 	local current = ""
@@ -10434,14 +10513,8 @@ function Widgets.tabBar(parent: Instance, ids: { string }, onSelect: (id: string
 		tab.FontFace = Theme.HEADING
 		tab.TextSize = 18
 		tab.LayoutOrder = index
-		tab.AutomaticSize = Enum.AutomaticSize.X
-		tab.Size = UDim2.new(0, 0, 1, 0)
 		tab.Parent = bar
 		Widgets.corner(tab, UDim.new(0, u(1.5)))
-		local pad = Instance.new("UIPadding")
-		pad.PaddingLeft = UDim.new(0, u(2))
-		pad.PaddingRight = UDim.new(0, u(2))
-		pad.Parent = tab
 		buttons[id] = tab
 		tab.Activated:Connect(function()
 			current = id
@@ -10451,6 +10524,7 @@ function Widgets.tabBar(parent: Instance, ids: { string }, onSelect: (id: string
 	end
 	local self: TabBar = {
 		frame = bar,
+		height = height,
 		select = function(id: string)
 			current = id
 			paint()
