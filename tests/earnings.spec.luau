@@ -197,11 +197,14 @@ local function record(id: string, spot: string, powered: boolean, parts: any?, g
 end
 
 -- A joined player the way Main sets one up. `mutate` edits the freshly loaded profile first.
-local function join(w: any, mutate: ((any) -> ())?, skipJoin: boolean?): any
+local function join(w: any, mutate: ((any) -> ())?, skipJoin: boolean?, sameId: number?): any
 	remotes = w.remotes
-	nextId += 1
+	if sameId == nil then
+		nextId += 1
+	end
+	local id = sameId or nextId
 	local player: any = {
-		UserId = nextId, Name = "P" .. nextId, DisplayName = "P" .. nextId, Parent = true,
+		UserId = id, Name = "P" .. id, DisplayName = "P" .. id, Parent = true,
 		CharacterRemoving = signal(), CharacterAdded = signal(),
 	}
 	local profile = w.DataService.load(player)
@@ -1000,6 +1003,108 @@ return {
 			check.eq(w.DataService.get(owner).cash, expectedOwner, "one applause per cooldown, however much spam")
 			loader.fire(prompt, v2)
 			check.eq(w.DataService.get(owner).cash, expectedOwner * 2, "a second visitor is separate")
+		end)
+	end,
+
+	["Applaud: leaving and rejoining does not reset the cooldown"] = function()
+		local w = build()
+		inCase(function()
+			local owner = join(w, function(profile: any)
+				profile.pizzeria = true
+				profile.bots = { record("a", "Stage1", true, PIP) }
+			end)
+			local visitor = join(w)
+			local id = visitor.UserId
+			local plot = w.PlotService.get(owner).model
+			loader.fire(promptOn(plot, "Stage", "Stage1"), visitor)
+			local paid = w.DataService.get(owner).cash
+			check.truthy(paid > 0)
+			-- the visitor leaves like Main: release data, free the plot
+			coroutine.wrap(function()
+				w.DataService.release(visitor)
+			end)()
+			w.PlotService.release(visitor)
+			clock.cooldown = 1010 -- 10 s later
+			local again = join(w, nil, nil, id)
+			loader.fire(promptOn(plot, "Stage", "Stage1"), again)
+			check.eq(w.DataService.get(owner).cash, paid, "rejoin within 60 s: refused, owner not paid twice")
+			check.eq(w.DataService.get(again).cash, 0, "no second tip either")
+			clock.cooldown = 1061 -- more than 60 s after the first applause
+			loader.fire(promptOn(plot, "Stage", "Stage1"), again)
+			check.eq(w.DataService.get(owner).cash, paid * 2, "rejoin after 60 s: allowed")
+		end)
+	end,
+
+	["Applaud: expired cooldown entries are pruned"] = function()
+		local w = build()
+		inCase(function()
+			local owner = join(w, function(profile: any)
+				profile.pizzeria = true
+				profile.bots = { record("a", "Stage1", true, PIP) }
+			end)
+			local visitor = join(w)
+			loader.fire(promptOn(w.PlotService.get(owner).model, "Stage", "Stage1"), visitor)
+			clock.cooldown = 1100
+			w.Visit.prune(clock.cooldown) -- must not error and must drop the stale entry
+			loader.fire(promptOn(w.PlotService.get(owner).model, "Stage", "Stage1"), visitor)
+			check.truthy(w.DataService.get(owner).cash > 0)
+		end)
+	end,
+
+	["income tick: one player's error does not stop the others"] = function()
+		local w = build()
+		inCase(function()
+			local bad = join(w, function(profile: any)
+				profile.bots = { record("bad-bot", "Pad1", true) }
+			end)
+			local good = join(w, function(profile: any)
+				profile.bots = { record("good-bot", "Pad1", true) }
+			end)
+			local real = w.E.world.isWandering
+			w.E.world.isWandering = function(botId: string): boolean
+				if botId == "bad-bot" then
+					error("night module exploded")
+				end
+				return false
+			end
+			w.E.tickAll()
+			w.E.world.isWandering = real
+			check.eq(w.DataService.get(bad).cash, 0)
+			check.truthy(w.DataService.get(good).cash > 0, "the healthy player is still paid")
+			local warned = false
+			for _, text in loader.warnings do
+				if string.find(text, "income tick failed", 1, true) then
+					warned = true
+				end
+			end
+			check.truthy(warned, "the failure is reported")
+			loader.warnings = {} -- expected warning, consumed
+		end)
+	end,
+
+	["State push: one player's failure does not block the others"] = function()
+		local w = build()
+		inCase(function()
+			local bad = join(w, function(profile: any)
+				profile.bots = { record("bad-bot", "Pad1", true) }
+			end)
+			local good = join(w)
+			local real = w.E.world.isWandering
+			w.E.world.isWandering = function(botId: string): boolean
+				if botId == "bad-bot" then
+					error("boom")
+				end
+				return false
+			end
+			w.E.markDirty(bad)
+			w.E.markDirty(good)
+			events = {}
+			w.E.pulse(5000)
+			w.E.world.isWandering = real
+			check.truthy(lastState(good) ~= nil, "good player still gets State")
+			check.eq(lastState(bad), nil)
+			check.truthy(#loader.warnings == 1 and string.find(loader.warnings[1], "State push failed", 1, true) ~= nil)
+			loader.warnings = {} -- expected warning, consumed
 		end)
 	end,
 

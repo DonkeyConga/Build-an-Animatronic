@@ -31,7 +31,8 @@ export type Context = {
 local VisitService = {}
 
 local limiter = Validate.RateLimiter.new(2, 3)
--- cooldowns[visitorUserId][ownerUserId] = os.clock() of the last applause
+-- cooldowns[visitorUserId][ownerUserId] = clock of the last applause. Kept across leave/rejoin
+-- (a rejoin must not reset it); entries older than the cooldown are pruned in applaud.
 local cooldowns: { [number]: { [number]: number } } = {}
 local spotPrompts: { [Model]: { [string]: ProximityPrompt } } = {}
 
@@ -62,6 +63,20 @@ function VisitService.canApplaud(ctx: Context): (boolean, string?)
 	return true, nil
 end
 
+-- Drops cooldown entries that have expired, so memory stays bounded by recent applause.
+function VisitService.prune(now: number)
+	for visitorId, owners in cooldowns do
+		for ownerId, last in owners do
+			if now - last >= Config.APPLAUSE_COOLDOWN_SECONDS then
+				owners[ownerId] = nil
+			end
+		end
+		if next(owners) == nil then
+			cooldowns[visitorId] = nil
+		end
+	end
+end
+
 local function toast(player: Player, message: string)
 	Net.ev("Toast"):FireClient(player, message)
 end
@@ -89,10 +104,11 @@ function VisitService.applaud(visitor: Player, where: Instance): Result
 	if handle == nil then
 		return refuse(visitor, "Nobody is performing here")
 	end
+	local now = VisitService.clock()
+	VisitService.prune(now)
 	local mine = cooldowns[visitor.UserId]
 	local isDay = not EconomyService.isNight()
 	local stageRate = EconomyService.stageRate(owner)
-	local now = VisitService.clock()
 	local ok, reason = VisitService.canApplaud({
 		visitorIsOwner = owner == visitor,
 		ownerPresent = true,
@@ -193,7 +209,7 @@ function VisitService.start()
 		VisitService.refreshPlot(handle.model)
 	end)
 	DataService.onRelease(function(player: Player, _profile: Profile)
-		cooldowns[player.UserId] = nil
+		-- the cooldown deliberately survives leaving: rejoining must not reset it
 		limiter:forget(player.UserId)
 	end)
 	refreshAll()

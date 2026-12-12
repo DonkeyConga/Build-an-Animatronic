@@ -596,7 +596,11 @@ end
 local function flush(now: number)
 	for player, session in sessions do
 		if session.dirty and session.joined and now - session.lastPush >= PUSH_INTERVAL then
-			push(player, session, now)
+			-- one player's failure must never stop State for everyone else
+			session.lastPush = now
+			xpcall(push, function(err: any)
+				warn("[EconomyService] State push failed: " .. tostring(err))
+			end, player, session, now)
 		end
 	end
 end
@@ -607,7 +611,9 @@ local function pulse(now: number)
 		lastPhase = phase
 		for player, session in sessions do
 			if session.joined then
-				EconomyService.refreshPlates(player)
+				xpcall(EconomyService.refreshPlates, function(err: any)
+					warn("[EconomyService] nameplate refresh failed: " .. tostring(err))
+				end, player)
 				session.dirty = true
 			end
 		end
@@ -621,6 +627,15 @@ local function pulse(now: number)
 end
 
 EconomyService.pulse = pulse
+
+-- One income tick for everyone; a throwing player is skipped (with a warning), never the rest.
+function EconomyService.tickAll()
+	for player in sessions do
+		xpcall(tick, function(err: any)
+			warn("[EconomyService] income tick failed: " .. tostring(err))
+		end, player)
+	end
+end
 
 function EconomyService.init() end
 
@@ -677,9 +692,7 @@ function EconomyService.start()
 	task.spawn(function()
 		while true do
 			task.wait(Config.INCOME_TICK_SECONDS)
-			for player in sessions do
-				tick(player)
-			end
+			EconomyService.tickAll()
 		end
 	end)
 end

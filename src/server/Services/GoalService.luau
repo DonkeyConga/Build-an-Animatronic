@@ -43,7 +43,7 @@ GoalService.GOALS = {
 } :: { Goal }
 
 local DONE_TEXT = "All goals complete!"
-local COSTUME_KINDS: { [string]: boolean } = { Head = true, Body = true, Arm = true, Leg = true, Prop = true }
+local COSTUME_KINDS: { [string]: boolean } = { Head = true, Body = true, Arm = true, Leg = true } -- the prop is not a costume piece (spec 5.4)
 
 local changeListeners: { (Player) -> () } = {}
 
