@@ -1,3 +1,5 @@
+--# selene: allow(bad_string_escape)
+--# selene: allow(multiple_statements)
 --!strict
 -- Building and bots: Review Focus 5 (editing powered/deployed bots, frame swaps, circuit totals),
 -- 1 (a part is never lost between stand and hands, including during release) and 4 (other

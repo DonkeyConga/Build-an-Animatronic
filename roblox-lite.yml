@@ -66,15 +66,3 @@ globals:
     any: true
   DateTime:
     any: true
-  shared:
-    any: true
-  time:
-    any: true
-  elapsedTime:
-    any: true
-  spawn:
-    any: true
-  delay:
-    any: true
-  wait:
-    any: true

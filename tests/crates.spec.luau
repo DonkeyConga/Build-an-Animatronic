@@ -1,3 +1,4 @@
+--# selene: allow(multiple_statements)
 --!strict
 -- Shop, crates, carrying: Review Focus 1 (nothing lost on leave) and 4 (exploit calls rejected).
 -- Runs the real services against a fake world: Lune Instances for the plot, fake remotes,

@@ -1,3 +1,4 @@
+--# selene: allow(multiple_statements)
 --!strict
 -- Night: wanderer selection, waypoints, dawn glitch, Reset, Reboot, leaving at night, the shared
 -- clock mirror. Pure rules are tested directly; the service runs against a fake world (Lune

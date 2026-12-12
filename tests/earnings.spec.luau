@@ -1,3 +1,4 @@
+--# selene: allow(multiple_statements)
 --!strict
 -- Earnings, stars, pizzeria, fuse box, State, applause and goals on join. The pure rules are
 -- tested directly; the services run against a fake world (Lune Instances for the plot, fake

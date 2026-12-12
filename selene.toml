@@ -1,7 +1,1 @@
 std = "luau+roblox-lite"
-
-[lints]
-# one-line `function() return x end` callbacks are idiomatic in specs; style churn only
-multiple_statements = "allow"
-# Luau \u{...} and \0 escapes are valid but selene parses them with Lua 5.1 rules (false positive)
-bad_string_escape = "allow"

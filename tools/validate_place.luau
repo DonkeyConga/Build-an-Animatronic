@@ -44,6 +44,32 @@ if plots then
 			for _, name in PLOT_MARKERS do
 				check(plot:FindFirstChild(name) ~= nil, `Plot{i}.{name} missing`)
 			end
+			-- structure the services and client effects look up by name (recursive where the code is)
+			local floors = plot:FindFirstChild("Floors")
+			for _, name in { "PizzeriaFloor", "WorkshopFloor" } do
+				check(floors ~= nil and floors:FindFirstChild(name) ~= nil, `Plot{i}.Floors.{name} missing`)
+			end
+			for n = 0, 3 do
+				local socket = plot:FindFirstChild("StandSocket" .. n, true)
+				check(socket ~= nil and socket:IsA("BasePart"), `Plot{i} StandSocket{n} missing`)
+			end
+			local barrier = plot:FindFirstChild("Barrier")
+			if barrier then
+				for _, name in { "BarrierSign", "BarrierGate", "BarrierFrontGate", "FrontSign" } do
+					check(barrier:FindFirstChild(name) ~= nil, `Plot{i}.Barrier.{name} missing`)
+				end
+			end
+			local sign = plot:FindFirstChild("Sign")
+			local gui = sign and sign:FindFirstChild("OwnerLabel")
+			check(gui ~= nil and gui:IsA("SurfaceGui"), `Plot{i}.Sign.OwnerLabel must be a SurfaceGui`)
+			local label = gui and gui:FindFirstChild("Label")
+			check(label ~= nil and label:IsA("TextLabel"), `Plot{i}.Sign.OwnerLabel.Label must be a TextLabel`)
+			local waypoints = plot:FindFirstChild("Waypoints")
+			check(waypoints ~= nil and #waypoints:GetChildren() == 8, `Plot{i}.Waypoints must hold 8 parts`)
+			for _, name in { "HallLights", "Audience", "StageLights" } do
+				local folder = plot:FindFirstChild(name)
+				check(folder ~= nil and #folder:GetChildren() > 0, `Plot{i}.{name} must not be empty`)
+			end
 			local stand = plot:FindFirstChild("BuildStand")
 			if stand then
 				check(stand:FindFirstChild("StandPoint") ~= nil, `Plot{i}.BuildStand.StandPoint missing`)
@@ -116,7 +142,7 @@ end)
 if okDestroy and string.find(destroyBehavior, "Enabled", 1, true) then
 	print("Workspace.PlayerCharacterDestroyBehavior = Enabled")
 else
-	print("NOTE: Workspace.PlayerCharacterDestroyBehavior is not Enabled; set it in Studio Workspace properties (manual step)")
+	check(false, `Workspace.PlayerCharacterDestroyBehavior is {destroyBehavior}, expected Enabled`)
 end
 
 if failures > 0 then
