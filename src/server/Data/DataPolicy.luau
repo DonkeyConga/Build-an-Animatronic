@@ -3,6 +3,9 @@
 local DataPolicy = {}
 
 DataPolicy.LOCK_STALE_SECONDS = 15 * 60
+-- A lock with an empty jobId was written from Studio (no server job); a stopped test session
+-- never releases it, so it goes stale much sooner than a live server's lock.
+DataPolicy.STUDIO_LOCK_STALE_SECONDS = 2 * 60
 
 export type SaveState = { loaded: boolean, memoryOnly: boolean, lockOwned: boolean }
 export type Lock = { jobId: string, time: number }
@@ -25,7 +28,8 @@ function DataPolicy.lockBlocks(lock: Lock?, myJobId: string, now: number): boole
 	if type(lock.time) ~= "number" then
 		return false
 	end
-	return now - lock.time < DataPolicy.LOCK_STALE_SECONDS
+	local stale = if lock.jobId == "" then DataPolicy.STUDIO_LOCK_STALE_SECONDS else DataPolicy.LOCK_STALE_SECONDS
+	return now - lock.time < stale
 end
 
 -- True when a startup probe error means DataStores can never work here (unpublished place,

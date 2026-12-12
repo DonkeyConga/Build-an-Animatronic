@@ -17,7 +17,6 @@ Net.FUNCTIONS = {
 	"SetEyeColor",
 	"RenameBot",
 	"UpgradeFuse",
-	"BuyPizzeria",
 	"GetState",
 }
 

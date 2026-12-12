@@ -1,11 +1,11 @@
 --!strict
 -- Tunable constants. Rates come from the design spec; Task 3 tunes prices.
 local Config = {
+	-- Informational: default.project.json sets the real Players.MaxPlayers and tools/validate_place.luau checks it is 6.
 	MAX_PLAYERS = 6,
 	PLOT_COUNT = 6,
 	PAD_COUNT = 4,
 	STAGE_SPOT_COUNT = 3,
-	BUILD_STAND_COUNT = 1,
 
 	SIZE_SCALE = { Small = 0.75, Standard = 1.0, Giant = 1.5 },
 

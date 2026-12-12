@@ -2,6 +2,7 @@
 -- Assigns each player one of the six plots in Workspace.Map.Plots, marks it with OwnerUserId
 -- and keeps the plot sign up to date.
 local Workspace = game:GetService("Workspace")
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
 export type PlotHandle = {
 	index: number,
@@ -13,7 +14,7 @@ export type PlotHandle = {
 
 local PlotService = {}
 
-local PLOT_COUNT = 6
+local PLOT_COUNT = Config.PLOT_COUNT
 local FREE_TEXT = "For rent"
 
 local plots: { Model } = {}

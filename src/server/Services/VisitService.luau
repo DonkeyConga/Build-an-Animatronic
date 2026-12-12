@@ -129,6 +129,8 @@ function VisitService.applaud(visitor: Player, where: Instance): Result
 	if ownerPay >= 1 then
 		EconomyService.credit(owner, ownerPay, true)
 		toast(owner, `{visitor.DisplayName} applauded your stage: +${ownerPay}`)
+		-- The owner alone sees the amount pop up (everyone else gets the plain applause effect below).
+		Net.ev("Fx"):FireClient(owner, { kind = "applause", plot = handle.index, amount = ownerPay })
 	end
 	-- A tip is pocket money, not earnings: it never counts toward stars.
 	EconomyService.credit(visitor, tip, false)

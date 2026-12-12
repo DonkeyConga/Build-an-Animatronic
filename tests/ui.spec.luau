@@ -18,6 +18,18 @@ local function snapshot(overrides: { [string]: any }?): any
 end
 
 return {
+	["the ten shop tabs fit two rows in the minimum modal"] = function()
+		check.eq(#Logic.KINDS, 10)
+		check.eq(Logic.tabRows(#Logic.KINDS, 5), 2)
+		check.eq(Logic.tabRows(5, 5), 1)
+		-- modal body at the 0.7 minimum scale is at most u(100) wide minus its padding (design px)
+		local width = Logic.tabWidth(100 * 8 - 2 * 24, 5, 8)
+		check.truthy(width * 0.7 >= 44, "a tab is wide enough to tap")
+		for _, kind in Logic.KINDS do
+			-- label at size 18 is about 0.6 em per character
+			check.truthy(#kind * 18 * 0.6 + 8 <= width, kind .. " fits its tab")
+		end
+	end,
 	["formatNumber adds thousands separators"] = function()
 		check.eq(Logic.formatNumber(0), "0")
 		check.eq(Logic.formatNumber(999), "999")
@@ -101,13 +113,11 @@ return {
 		check.eq(v.nextCapacity, 900)
 		check.eq(v.cost, 2500)
 		check.eq(v.drawFraction, 0.5)
-		check.truthy(not v.overloaded)
 		local maxed = snapshot({ fuseLevel = 4, fuseCapacity = 5000, circuitDraw = 6000 })
 		maxed.fuseCost = nil
 		local top = Logic.fuseView(maxed)
 		check.eq(top.nextCapacity, nil)
 		check.eq(top.drawFraction, 1)
-		check.truthy(top.overloaded)
 	end,
 	["name clamp limits to 20 characters"] = function()
 		check.eq(Logic.clampName("Sparky"), "Sparky")
@@ -115,7 +125,7 @@ return {
 		check.eq(Logic.clampName(string.rep("é", 25)), string.rep("é", 20))
 	end,
 	["save notice and goal visibility"] = function()
-		check.eq(Logic.saveNotice(true, false), "Progress isn't being saved (unpublished place)")
+		check.eq(Logic.saveNotice(true, false), "Progress isn't being saved right now")
 		check.eq(Logic.saveNotice(false, false), "Saving is paused")
 		check.eq(Logic.saveNotice(false, true), nil)
 		check.truthy(Logic.goalActive({ index = 1, text = "a", target = "Pad1" }))

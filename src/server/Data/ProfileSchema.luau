@@ -33,6 +33,8 @@ export type Profile = {
 
 local ProfileSchema = {}
 
+-- Removing or renaming a catalog part id needs a VERSION bump AND a rename map in `migrate`:
+-- migrate drops ids it does not know, so a bare rename would silently delete players' parts.
 ProfileSchema.VERSION = 1
 
 local SLOTS: { [string]: boolean } = {
@@ -186,6 +188,10 @@ function ProfileSchema.migrate(raw: any): Profile
 			end
 		end
 		profile.crates = crates
+	else
+		-- A stored profile with no crate list has none pending; only a brand-new profile gets the
+		-- starter crates (ProfileSchema.new).
+		profile.crates = {}
 	end
 
 	return profile

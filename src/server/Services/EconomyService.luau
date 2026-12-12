@@ -86,6 +86,10 @@ local lastPhase = "Day"
 local nightModule: any = nil
 local nightLooked = false
 EconomyService.world = {
+	-- Wall-clock seconds (what lastOnline is stamped with); specs pin it.
+	time = function(): number
+		return os.time()
+	end,
 	now = function(): number
 		return Workspace:GetServerTimeNow()
 	end,
@@ -441,6 +445,11 @@ local function attachBarrier(plot: Model, barrier: Instance)
 	if sign == nil then
 		return
 	end
+	-- The sign shows the unlock star and price (spec 5.1); skipped silently if the label is missing.
+	local priceLabel = sign:FindFirstChild("Price", true)
+	if priceLabel and priceLabel:IsA("TextLabel") then
+		priceLabel.Text = `★{Config.PIZZERIA.stars} · ${Config.PIZZERIA.price}`
+	end
 	local prompt = addPrompt(sign, "Grand Opening", "Open pizzeria", Enum.KeyCode.E)
 	barrierPrompts[plot] = prompt
 	prompt.Triggered:Connect(function(who: Player)
@@ -565,7 +574,7 @@ function EconomyService.join(player: Player)
 	end
 	session.joined = true
 
-	local now = os.time()
+	local now = EconomyService.world.time()
 	local cash, away = EconomyService.offlinePayout(profile.lastOnline, profile.lastRate, now)
 	if cash > 0 then
 		EconomyService.credit(player, cash, true)
@@ -659,9 +668,6 @@ function EconomyService.start()
 		end
 	end
 
-	Net.fn("BuyPizzeria").OnServerInvoke = function(player: Player, _arg: unknown): any
-		return EconomyService.buyPizzeria(player)
-	end
 	Net.fn("UpgradeFuse").OnServerInvoke = function(player: Player, _arg: unknown): any
 		return EconomyService.upgradeFuse(player)
 	end

@@ -108,6 +108,7 @@ local function build(published: boolean?): any
 	local mods: any = {
 		Config = loader.load("src/shared/Config.luau"),
 		PartCatalog = loader.load("src/shared/PartCatalog.luau"),
+		BotRules = loader.load("src/shared/BotRules.luau"),
 		DataService = loader.load("src/server/Data/DataService.luau"),
 		PlotService = loader.load("src/server/Services/PlotService.luau"),
 		Shop = loader.load("src/server/Services/ShopService.luau"),
@@ -447,7 +448,24 @@ return {
 			check.eq(profile.inventory.scrap_head, 1)
 			remote("StoreCarried").OnServerEvent:fire(p)
 			check.eq(profile.inventory.scrap_head, 1)
-			-- selling pays the whole-dollar sell price, once per part
+			-- no working bot yet: selling is refused and nothing changes (soft-lock guard, R44)
+			local cashBefore = profile.cash
+			local refused = sell.OnServerInvoke(p, "scrap_arm")
+			check.eq(refused.ok, false)
+			check.eq(refused.reason, "Build a working bot before selling parts")
+			check.eq(profile.cash, cashBefore)
+			check.eq(profile.inventory.scrap_arm, 2)
+			-- with a bootable bot, selling pays the whole-dollar sell price, once per part
+			local bootable: any = {}
+			for _, id in w.PartCatalog.STARTER_KIT do
+				local def = w.PartCatalog.get(id)
+				local ok, slot = w.BotRules.canInstall(bootable, id)
+				if def and ok and slot then
+					bootable[slot] = id
+				end
+			end
+			check.eq(w.BotRules.checkBoot(bootable), true, "starter kit boots")
+			table.insert(profile.bots, { id = "b1", name = "Bot", parts = bootable, eyeColor = 1, spot = "Stand", plugged = false, powered = false, glitched = false })
 			local price = w.PartCatalog.get("scrap_arm").price
 			check.eq(sell.OnServerInvoke(p, "scrap_arm").ok, true)
 			check.eq(profile.cash, math.floor(price * w.Config.SELL_FRACTION))

@@ -50,6 +50,13 @@ return {
 		check.eq(p.bots, {})
 	end,
 
+	["migrate: a stored profile without crates gets none; only a new one gets the starter crates"] = function()
+		check.eq(ProfileSchema.migrate({ cash = 5 }).crates, {})
+		check.eq(ProfileSchema.migrate({}).crates, {})
+		check.eq(ProfileSchema.migrate(nil).crates, PartCatalog.STARTER_KIT)
+		check.eq(ProfileSchema.new().crates, PartCatalog.STARTER_KIT)
+	end,
+
 	["migrate cleans bots and crates"] = function()
 		local p = ProfileSchema.migrate({
 			bots = {
@@ -111,6 +118,10 @@ return {
 		check.eq(DataPolicy.lockBlocks({ jobId = "A", time = now }, "A", now), false)
 		check.eq(DataPolicy.lockBlocks({ jobId = "B", time = now - 60 }, "A", now), true)
 		check.eq(DataPolicy.lockBlocks({ jobId = "B", time = now - 901 }, "A", now), false)
+		-- a Studio lock (empty jobId) is stale after 2 minutes; a live one keeps the 15-minute rule
+		check.eq(DataPolicy.lockBlocks({ jobId = "", time = now - 60 }, "A", now), true)
+		check.eq(DataPolicy.lockBlocks({ jobId = "", time = now - 121 }, "A", now), false)
+		check.eq(DataPolicy.lockBlocks({ jobId = "B", time = now - 121 }, "A", now), true)
 	end,
 
 	["leaving moves pending crates out of the crate list"] = function()

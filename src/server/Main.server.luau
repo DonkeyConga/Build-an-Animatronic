@@ -48,9 +48,17 @@ local function teleportToSpawn(player: Player, character: Model)
 		return
 	end
 	local spawn = handle.marker("Spawn")
-	if spawn:IsA("BasePart") then
-		character:PivotTo(spawn.CFrame + Vector3.new(0, 4, 0))
+	if not spawn:IsA("BasePart") then
+		return
 	end
+	-- CharacterAdded fires before the character is parented; wait for it to exist in the world.
+	task.defer(function()
+		local root = character:WaitForChild("HumanoidRootPart", 5)
+		if root == nil or character.Parent == nil then
+			return
+		end
+		character:PivotTo(spawn.CFrame + Vector3.new(0, 4, 0))
+	end)
 end
 
 local function onPlayerAdded(player: Player)

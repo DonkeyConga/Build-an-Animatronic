@@ -26,6 +26,7 @@ type Record = { lock: DataPolicy.Lock?, profile: any }
 local ATTEMPTS = 5
 local AUTOSAVE_SECONDS = 60
 local CLOSE_WAIT_SECONDS = 25
+local STUDIO_CLOSE_WAIT_SECONDS = 5
 local LOCK_RETRIES = 4
 local LOCK_RETRY_WAIT = 5
 -- A release is bounded: an in-flight autosave stops retrying as soon as `releasing` is set (it
@@ -150,10 +151,8 @@ local function setup()
 				pending -= 1
 			end)
 		end
-		if RunService:IsStudio() then
-			return
-		end
-		local deadline = os.clock() + CLOSE_WAIT_SECONDS
+		-- Studio waits briefly for the final saves too (a stopped test must not leave a lock behind).
+		local deadline = os.clock() + if RunService:IsStudio() then STUDIO_CLOSE_WAIT_SECONDS else CLOSE_WAIT_SECONDS
 		while (pending > 0 or next(loading) ~= nil) and os.clock() < deadline do
 			task.wait(0.2)
 		end

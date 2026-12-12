@@ -3,6 +3,7 @@
 -- prices, stars and balances all come from the server's catalog and profile.
 local Shared = game:GetService("ReplicatedStorage").Shared
 local CollectionService = game:GetService("CollectionService")
+local BotRules = require(Shared.BotRules)
 local Economy = require(Shared.Economy)
 local Net = require(Shared.Net)
 local PartCatalog = require(Shared.PartCatalog)
@@ -41,8 +42,23 @@ function ShopService.checkout(profile: Profile, partId: string): (boolean, strin
 	return true, nil
 end
 
--- Pure sell rule: one part from the inventory for its sell price (whole dollars).
+-- True when the profile owns at least one bot whose parts pass BotRules.checkBoot.
+function ShopService.hasWorkingBot(profile: Profile): boolean
+	for _, bot in profile.bots do
+		local bootable = BotRules.checkBoot(bot.parts)
+		if bootable then
+			return true
+		end
+	end
+	return false
+end
+
+-- Pure sell rule: one part from the inventory for its sell price (whole dollars). Refused until the
+-- player owns a working bot, so the free starter kit can't be sold into a soft-lock.
 function ShopService.sell(profile: Profile, partId: string): (boolean, string?)
+	if not ShopService.hasWorkingBot(profile) then
+		return false, "Build a working bot before selling parts"
+	end
 	if not ProfileSchema.removePart(profile, partId) then
 		return false, "You don't have that part"
 	end

@@ -78,7 +78,7 @@ return {
 		check.eq(limiter:allow(1, "buy"), false)
 	end,
 	["net lists the agreed remotes"] = function()
-		check.eq(#Net.FUNCTIONS, 9)
+		check.eq(#Net.FUNCTIONS, 8)
 		check.eq(#Net.EVENTS, 5)
 	end,
 }

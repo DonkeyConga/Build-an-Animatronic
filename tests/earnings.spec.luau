@@ -521,6 +521,10 @@ return {
 		local w = build(true)
 		inCase(function()
 			local nowReal = os.time()
+			local realTime = w.E.world.time
+			w.E.world.time = function(): number
+				return nowReal -- pinned, so the away time is exactly 3600 s on any machine
+			end
 			local key = "Player_" .. (nextId + 1)
 			dataStore.data[key] = {
 				profile = {
@@ -550,6 +554,7 @@ return {
 			check.eq(away, { seconds = 3600, cash = paid })
 			w.E.join(p)
 			check.eq(profile.cash, 10 + paid, "a second join never pays again")
+			w.E.world.time = realTime
 		end)
 	end,
 
@@ -567,7 +572,7 @@ return {
 	end,
 
 	-- ------------------------------------------------------------ pizzeria, fuse box
-	["BuyPizzeria: needs the star and the cash, removes the Barrier, advances goal 8"] = function()
+	["buyPizzeria: needs the star and the cash, removes the Barrier, advances goal 8"] = function()
 		local w = build()
 		inCase(function()
 			local p = join(w, function(profile: any)
@@ -575,7 +580,9 @@ return {
 			end)
 			local plot = w.PlotService.get(p).model
 			local profile = w.DataService.get(p)
-			local buy = remotes.BuyPizzeria.OnServerInvoke
+			local buy = function(player: any, _arg: any): any
+				return w.E.buyPizzeria(player)
+			end
 			check.truthy(plot:FindFirstChild("Barrier") ~= nil, "closed pizzeria has a Barrier")
 			local result = buy(p, nil)
 			check.eq(result.ok, false)
@@ -598,7 +605,7 @@ return {
 		end)
 	end,
 
-	["BuyPizzeria: spam is rate limited and never double-charges"] = function()
+	["buyPizzeria: spam is rate limited and never double-charges"] = function()
 		local w = build()
 		inCase(function()
 			local p = join(w, function(profile: any)
@@ -606,7 +613,9 @@ return {
 				profile.cash = 800
 			end)
 			local profile = w.DataService.get(p)
-			local buy = remotes.BuyPizzeria.OnServerInvoke
+			local buy = function(player: any, _arg: any): any
+				return w.E.buyPizzeria(player)
+			end
 			local okCount, slow = 0, 0
 			for _ = 1, 50 do
 				local r = buy(p, nil)
@@ -623,12 +632,12 @@ return {
 		end)
 	end,
 
-	["BuyPizzeria: a player without a plot or profile is refused"] = function()
+	["buyPizzeria: a player without a plot or profile is refused"] = function()
 		local w = build()
 		inCase(function()
 			remotes = w.remotes
 			local ghost: any = { UserId = 424242, Name = "ghost", DisplayName = "ghost", Parent = true }
-			local r = remotes.BuyPizzeria.OnServerInvoke(ghost, nil)
+			local r = w.E.buyPizzeria(ghost)
 			check.eq(r.ok, false)
 			check.eq(r.reason, "Not ready")
 			r = remotes.UpgradeFuse.OnServerInvoke(ghost, nil)
@@ -692,7 +701,7 @@ return {
 				profile.cash = 800
 			end)
 			local plot = w.PlotService.get(first).model
-			check.eq(remotes.BuyPizzeria.OnServerInvoke(first, nil).ok, true)
+			check.eq(w.E.buyPizzeria(first).ok, true)
 			check.eq(plot:FindFirstChild("Barrier"), nil)
 			-- the first owner leaves like Main: release data, then free the plot
 			coroutine.wrap(function()
@@ -922,13 +931,19 @@ return {
 			clock.cooldown = 1060
 			loader.fire(prompt, visitor)
 			check.eq(ownerProfile.cash, expectedOwner * 2, "after 60 s it pays again")
-			local fx = 0
+			local fx, tips = 0, 0
 			for _, e in events do
 				if e.name == "Fx" and e.payload.kind == "applause" then
-					fx += 1
+					if e.payload.amount then
+						tips += 1
+						check.eq(e.payload.amount, expectedOwner, "the owner's pop carries the amount")
+					else
+						fx += 1
+					end
 				end
 			end
 			check.eq(fx, 2)
+			check.eq(tips, 2)
 		end)
 	end,
 
