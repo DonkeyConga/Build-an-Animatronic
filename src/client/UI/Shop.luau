@@ -144,7 +144,7 @@ function Shop.start(layer: Instance)
 	content.Name = "Content"
 	content.BackgroundTransparency = 1
 	content.LayoutOrder = 3
-	content.Size = UDim2.new(1, 0, 1, -(Theme.BUTTON_HEIGHT + u(2) + 28))
+	content.Size = UDim2.new(1, 0, 1, -(tabs.height + u(2) + 28))
 	content.Parent = body
 
 	State.changed:Connect(refresh)

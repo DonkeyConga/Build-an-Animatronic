@@ -12,6 +12,8 @@ local Shelf = {}
 
 local u = Theme.u
 
+local CONFIRM_SECONDS = 3
+
 local list: ScrollingFrame
 local emptyLabel: TextLabel
 local hint: TextLabel
@@ -60,8 +62,26 @@ local function buildRow(row: Logic.ShelfRow, order: number): Frame
 	take.instance.AnchorPoint = Vector2.new(1, 0.5)
 	take.instance.Position = UDim2.new(1, -u(15), 0.5, 0)
 	take.setEnabled(row.canTake)
-	local sell = Widgets.button(frame, { text = "Sell " .. Logic.money(row.sellPrice), kind = "secondary", onClick = function()
-		act("SellPart", row.id, false)
+	-- Selling needs a second tap within CONFIRM_SECONDS ("Sell $X" -> "Sure? $X", then back).
+	local sellText = "Sell " .. Logic.money(row.sellPrice)
+	local armedAt = 0
+	local sell: Widgets.Button
+	sell = Widgets.button(frame, { text = sellText, kind = "secondary", onClick = function()
+		local now = os.clock()
+		if armedAt > 0 and now - armedAt <= CONFIRM_SECONDS then
+			armedAt = 0
+			sell.setText(sellText)
+			act("SellPart", row.id, false)
+			return
+		end
+		armedAt = now
+		sell.setText("Sure? " .. Logic.money(row.sellPrice))
+		task.delay(CONFIRM_SECONDS, function()
+			if armedAt == now then
+				armedAt = 0
+				sell.setText(sellText)
+			end
+		end)
 	end, width = u(14), size = 18 })
 	sell.instance.Name = "Sell"
 	sell.instance.AnchorPoint = Vector2.new(1, 0.5)

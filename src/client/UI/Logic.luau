@@ -46,6 +46,16 @@ export type Snapshot = {
 
 export type PartDef = Types.PartDef
 
+-- Rows needed to lay `count` tabs out `perRow` to a row (the shop wraps its 10 tabs into two).
+function Logic.tabRows(count: number, perRow: number): number
+	return math.max(1, math.ceil(count / perRow))
+end
+
+-- Width of one tab when `perRow` share a bar `barWidth` wide with `gap` between them.
+function Logic.tabWidth(barWidth: number, perRow: number, gap: number): number
+	return (barWidth - gap * (perRow - 1)) / perRow
+end
+
 Logic.KINDS = { "Frame", "Core", "Motor", "Eyes", "Voice", "Head", "Body", "Arm", "Leg", "Prop" } :: { string }
 Logic.NAME_MAX = 20
 Logic.MAX_TOASTS = 3
@@ -277,7 +287,7 @@ end
 
 -- ---------------------------------------------------------------- fuse box
 
-export type FuseView = { level: number, capacity: number, nextCapacity: number?, cost: number?, drawFraction: number, overloaded: boolean }
+export type FuseView = { level: number, capacity: number, nextCapacity: number?, cost: number?, drawFraction: number }
 
 function Logic.fuseView(snapshot: Snapshot): FuseView
 	local next: number? = nil
@@ -291,7 +301,6 @@ function Logic.fuseView(snapshot: Snapshot): FuseView
 		nextCapacity = next,
 		cost = snapshot.fuseCost,
 		drawFraction = math.clamp(fraction, 0, 1),
-		overloaded = snapshot.circuitDraw > snapshot.fuseCapacity,
 	}
 end
 
@@ -320,7 +329,7 @@ end
 -- Which notice, if any, the HUD shows about saving.
 function Logic.saveNotice(memoryOnly: boolean, saving: boolean): string?
 	if memoryOnly then
-		return "Progress isn't being saved (unpublished place)"
+		return "Progress isn't being saved right now"
 	end
 	if not saving then
 		return "Saving is paused"

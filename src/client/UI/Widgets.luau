@@ -3,6 +3,7 @@
 -- modal panel. Everything is built from code; layouts use UIListLayout/UIGridLayout + UIPadding.
 local TweenService = game:GetService("TweenService")
 
+local Logic = require(script.Parent.Logic)
 local Theme = require(script.Parent.Theme)
 
 local Widgets = {}
@@ -181,23 +182,30 @@ end
 -- ---------------------------------------------------------------- tab bar
 
 export type TabBar = {
-	frame: ScrollingFrame,
+	frame: Frame,
+	height: number,
 	select: (id: string) -> (),
 }
 
--- Horizontally scrolling tabs; calls onSelect(id) when the player picks one.
+local TAB_PER_ROW = 5
+local TAB_GAP = 8
+
+-- Tabs wrap into rows of TAB_PER_ROW so every one stays on screen at the 0.7 minimum UI scale;
+-- each is as tall as a button, so it keeps the 44 px touch target. Calls onSelect(id) on a pick.
 function Widgets.tabBar(parent: Instance, ids: { string }, onSelect: (id: string) -> ()): TabBar
-	local bar = Instance.new("ScrollingFrame")
+	local rows = Logic.tabRows(#ids, TAB_PER_ROW)
+	local height = rows * Theme.BUTTON_HEIGHT + (rows - 1) * TAB_GAP
+	local bar = Instance.new("Frame")
 	bar.Name = "Tabs"
 	bar.BackgroundTransparency = 1
 	bar.BorderSizePixel = 0
-	bar.ScrollBarThickness = 0
-	bar.ScrollingDirection = Enum.ScrollingDirection.X
-	bar.AutomaticCanvasSize = Enum.AutomaticSize.X
-	bar.CanvasSize = UDim2.new()
-	bar.Size = UDim2.new(1, 0, 0, Theme.BUTTON_HEIGHT)
+	bar.Size = UDim2.new(1, 0, 0, height)
 	bar.Parent = parent
-	Widgets.list(bar, 1, true)
+	local grid = Instance.new("UIGridLayout")
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.CellPadding = UDim2.fromOffset(TAB_GAP, TAB_GAP)
+	grid.CellSize = UDim2.new(1 / TAB_PER_ROW, -TAB_GAP * (TAB_PER_ROW - 1) / TAB_PER_ROW, 0, Theme.BUTTON_HEIGHT)
+	grid.Parent = bar
 
 	local buttons: { [string]: TextButton } = {}
 	local current = ""
@@ -217,14 +225,8 @@ function Widgets.tabBar(parent: Instance, ids: { string }, onSelect: (id: string
 		tab.FontFace = Theme.HEADING
 		tab.TextSize = 18
 		tab.LayoutOrder = index
-		tab.AutomaticSize = Enum.AutomaticSize.X
-		tab.Size = UDim2.new(0, 0, 1, 0)
 		tab.Parent = bar
 		Widgets.corner(tab, UDim.new(0, u(1.5)))
-		local pad = Instance.new("UIPadding")
-		pad.PaddingLeft = UDim.new(0, u(2))
-		pad.PaddingRight = UDim.new(0, u(2))
-		pad.Parent = tab
 		buttons[id] = tab
 		tab.Activated:Connect(function()
 			current = id
@@ -234,6 +236,7 @@ function Widgets.tabBar(parent: Instance, ids: { string }, onSelect: (id: string
 	end
 	local self: TabBar = {
 		frame = bar,
+		height = height,
 		select = function(id: string)
 			current = id
 			paint()

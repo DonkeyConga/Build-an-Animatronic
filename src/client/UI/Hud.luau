@@ -265,7 +265,8 @@ function Hud.start(layer: Instance)
 	end
 
 	Net.ev("Fx").OnClientEvent:Connect(function(event: unknown)
-		if type(event) == "table" and (event :: any).kind == "income" then
+		local kind = if type(event) == "table" then (event :: any).kind else nil
+		if kind == "income" or kind == "applause" then
 			local amount = (event :: any).amount
 			if type(amount) == "number" and amount >= 1 then
 				spawnPop(amount)

@@ -28,7 +28,7 @@ local function refresh()
 	local view = Logic.fuseView(snapshot)
 	levelLabel.Text = "Level " .. view.level .. ": " .. Logic.formatNumber(view.capacity) .. " W"
 	drawLabel.Text = "Drawing " .. Logic.formatNumber(snapshot.circuitDraw) .. " of " .. Logic.formatNumber(view.capacity) .. " W"
-	drawBar.set(view.drawFraction, if view.overloaded then Theme.RED else Theme.GOOD)
+	drawBar.set(view.drawFraction, Theme.GOOD)
 	if view.cost and view.nextCapacity then
 		nextLabel.Text = "Next level: " .. Logic.formatNumber(view.nextCapacity) .. " W for " .. Logic.money(view.cost)
 		upgrade.setText("Upgrade " .. Logic.money(view.cost))
