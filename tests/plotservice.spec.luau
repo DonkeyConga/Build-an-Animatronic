@@ -54,4 +54,12 @@ return {
 		check.eq(t.PlotService.ownerOf(t.inside[2]), nil, "unowned plot")
 		check.eq(t.PlotService.owns(b, t.inside[2]), false)
 	end,
+	["findMarker returns nil for a missing marker where marker asserts"] = function()
+		local t = setup()
+		local a: any = { UserId = 11, Name = "A", DisplayName = "A" }
+		local handle = t.PlotService.assign(a)
+		check.truthy(handle.findMarker("Spawn") ~= nil, "present marker")
+		check.eq(handle.findMarker("DeliveryZone"), nil, "missing marker is nil, not an error")
+		check.eq(pcall(handle.marker, "DeliveryZone"), false, "marker still asserts")
+	end,
 }

@@ -46,6 +46,16 @@ type PromptSet = {
 }
 
 local limiter = Validate.RateLimiter.new(5, 5)
+-- Install, Remove and Deploy each rebuild a ~50-instance model: about 2/s, burst 3.
+local rebuildLimiter = Validate.RateLimiter.new(2, 3)
+local REBUILDS: { [string]: boolean } = { Install = true, Remove = true, Deploy = true }
+
+local function allow(userId: number, key: string): boolean
+	if REBUILDS[key] then
+		return rebuildLimiter:allow(userId, key)
+	end
+	return limiter:allow(userId, key)
+end
 local renameLimiter = Validate.RateLimiter.new(1, 2)
 local promptSets: { [Model]: PromptSet } = {}
 local beams: { [Model]: Beam } = {}
@@ -491,7 +501,7 @@ end
 
 local function guarded(prompt: ProximityPrompt, part: Instance, key: string, action: (Player) -> Result)
 	prompt.Triggered:Connect(function(player: Player)
-		if not limiter:allow(player.UserId, key) then
+		if not allow(player.UserId, key) then
 			return
 		end
 		if not PlotService.owns(player, part) then
@@ -514,7 +524,7 @@ local function attachRemovers(_player: Player, bot: Bot, model: Model)
 			detector.MaxActivationDistance = 12
 			detector.Parent = part
 			detector.MouseClick:Connect(function(who: Player)
-				if not limiter:allow(who.UserId, "Remove") then
+				if not allow(who.UserId, "Remove") then
 					return
 				end
 				if not PlotService.owns(who, part) then
@@ -528,7 +538,7 @@ end
 
 local function remote(name: string, handler: (Player, unknown) -> Result)
 	Net.fn(name).OnServerInvoke = function(player: Player, arg: unknown): any
-		if not limiter:allow(player.UserId, name) then
+		if not allow(player.UserId, name) then
 			return { ok = false, reason = "Slow down" }
 		end
 		return handler(player, arg)
@@ -568,6 +578,7 @@ function BuildService.start()
 		end
 		renaming[player] = nil
 		limiter:forget(player.UserId)
+		rebuildLimiter:forget(player.UserId)
 		renameLimiter:forget(player.UserId)
 	end)
 

@@ -44,6 +44,11 @@ return {
 			"\u{00A0}", "\u{200B}", "\u{3000}\u{00A0}" } do
 			check.eq(Validate.botName(bad), nil, "should reject")
 		end
+		for _, bad in { "a\u{E0041}b", "a\u{FFF9}b", "a\u{FE0E}b", "a\u{E0100}b", "a\u{3164}b",
+			"Z\u{0300}\u{0301}\u{0302}algo", "a\u{0301}\u{0302}\u{0303}\u{0304}", "\u{0300}\u{0301}ab" } do
+			check.eq(Validate.botName(bad), nil, "should reject invisible or stacked-mark names")
+		end
+		check.eq(Validate.botName("Se\u{006E}\u{0303}or"), "Se\u{006E}\u{0303}or", "one or two marks are fine")
 		check.eq(Validate.botName("Pip"), "Pip")
 		check.eq(Validate.botName("Se\u{00F1}or \u{00D6}laf"), "Se\u{00F1}or \u{00D6}laf")
 		local emoji = string.rep("\u{1F600}", 20)

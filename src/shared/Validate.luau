@@ -55,7 +55,17 @@ end
 local FORBIDDEN = {
 	{ 0x00, 0x1F }, { 0x7F, 0x9F }, { 0xAD, 0xAD }, { 0x61C, 0x61C },
 	{ 0x200B, 0x200F }, { 0x202A, 0x202E }, { 0x2060, 0x206F }, { 0xFEFF, 0xFEFF },
+	{ 0xFFF9, 0xFFFB }, -- interlinear annotation
+	{ 0xE0000, 0xE007F }, -- tag characters
+	{ 0xFE00, 0xFE0E }, { 0xE0100, 0xE01EF }, { 0x180B, 0x180F }, -- variation selectors (FE0F, emoji, stays)
+	{ 0x115F, 0x1160 }, { 0x17B4, 0x17B5 }, { 0x3164, 0x3164 }, { 0xFFA0, 0xFFA0 }, -- invisible fillers
 }
+
+-- Combining marks: capped so a name cannot stack them into Zalgo text.
+local COMBINING = {
+	{ 0x0300, 0x036F }, { 0x1AB0, 0x1AFF }, { 0x1DC0, 0x1DFF }, { 0x20D0, 0x20FF }, { 0xFE20, 0xFE2F },
+}
+local MAX_MARKS_IN_A_ROW = 2
 
 -- Allowed inside a name but do not count as visible content.
 local BLANK = {
@@ -88,6 +98,21 @@ function Validate.botName(x: unknown): string?
 	local count = last - first + 1
 	if count < 1 or count > MAX_NAME_LENGTH then
 		return nil
+	end
+	local marks, run = 0, 0
+	for i = first, last do
+		if inRanges(codes[i], COMBINING) then
+			marks += 1
+			run += 1
+			if run > MAX_MARKS_IN_A_ROW then
+				return nil
+			end
+		else
+			run = 0
+		end
+	end
+	if marks * 3 > count then
+		return nil -- mostly marks
 	end
 	return utf8.char(table.unpack(codes, first, last))
 end

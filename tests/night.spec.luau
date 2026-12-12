@@ -431,19 +431,38 @@ return {
 		check.eq({ bots[1].glitched, bots[2].glitched, bots[3].glitched }, { false, true, false })
 	end,
 
-	["rebootFee: two minutes of the unglitched day income, pads a quarter, never negative"] = function()
+	["rebootFee: two minutes of the unglitched day STAGE income wherever the bot stands"] = function()
 		local w = build()
 		local sp = w.BotRules.showpower(SCRAP, false)
 		local stage = w.N.rebootFee(record("s", "Stage1", true, true))
-		local pad = w.N.rebootFee(record("p", "Pad1", true, true))
 		check.eq(stage, w.Economy.rebootCost(sp * w.Config.STAGE_RATE_PER_SP))
-		check.eq(pad, w.Economy.rebootCost(sp * w.Config.STAGE_RATE_PER_SP * w.Config.PAD_RATE))
-		check.truthy(pad > 0 and pad < stage)
+		check.eq(w.N.rebootFee(record("p", "Pad1", true, true)), stage, "a pad bot pays the stage rate (bring-back + pad is no discount)")
 		check.eq(w.N.rebootFee(record("st", "Stand", true, true)), stage, "stand priced like a stage bot")
 		check.eq(w.N.rebootFee(record("same", "Stage1", true, false)), stage, "glitch does not change the fee")
 	end,
 
-	-- ------------------------------------------------------------ night start
+	["reboot prompts are removed when the player leaves and when a bot is deleted"] = function()
+		inCase(function()
+			local w = build()
+			local player = join(w, { record("a", "Pad1", true, true), record("b", "Pad2", true, true) })
+			local profile = w.DataService.get(player)
+			local plot = plotOf(w, player)
+			local gone: { [string]: boolean } = {}
+			for _, id in { "a", "b" } do
+				local prompt = promptOn(plot, "RebootPrompt", id)
+				check.truthy(prompt ~= nil, "glitched bot " .. id .. " has a Reboot prompt")
+				prompt.Destroy = function()
+					gone[id] = true
+				end
+			end
+			w.Bot.delete(player, profile.bots[2])
+			check.eq(gone.b, true, "deleting the bot drops its prompt")
+			check.eq(gone.a, nil)
+			w.DataService.release(player)
+			check.eq(gone.a, true, "leaving drops the prompt of a bot that was not wandering")
+		end)
+	end,
+
 	["night: wanderers are marked, walk to distinct waypoints, never saved, never earn"] = function()
 		inCase(function()
 			local w = build()

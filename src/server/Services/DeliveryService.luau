@@ -95,7 +95,7 @@ end
 
 local function slotCFrame(player: Player, slot: number, height: number): CFrame?
 	local handle = PlotService.get(player)
-	local zone = handle and handle.marker("DeliveryZone")
+	local zone = handle and handle.findMarker("DeliveryZone")
 	if zone == nil or not zone:IsA("BasePart") then
 		return nil
 	end

@@ -26,11 +26,13 @@ local TWEEN_SERVICE = "TweenService"
 local STAND = "Stand"
 local FIRST_FREE: { string } = { "Stand", "Pad1", "Pad2", "Pad3", "Pad4", "Stage1", "Stage2", "Stage3" }
 
-local limiter = Validate.RateLimiter.new(5, 5)
+-- Bring back rebuilds a model (~50 instances): about 2/s, burst 3.
+local limiter = Validate.RateLimiter.new(2, 3)
 local models: { [string]: Model } = {}
 local owned: { [Player]: { [string]: boolean } } = {}
 local cancelMoves: { [string]: () -> () } = {}
 local builtListeners: { (Player, Bot, Model) -> () } = {}
+local deletedListeners: { (Player, string) -> () } = {}
 local changeListeners: { (Player) -> () } = {}
 local bringBackPrompts: { [string]: ProximityPrompt } = {}
 -- Set by NightService: a wandering bot must be reset before it can be moved (R28 note, Task 13).
@@ -163,6 +165,11 @@ end
 
 function BotService.onBuilt(fn: (Player, Bot, Model) -> ())
 	table.insert(builtListeners, fn)
+end
+
+-- Runs after a bot record is deleted (frame removed), so services can drop per-bot state.
+function BotService.onDeleted(fn: (Player, string) -> ())
+	table.insert(deletedListeners, fn)
 end
 
 function BotService.setWanderGuard(fn: ((string) -> boolean)?)
@@ -400,6 +407,11 @@ function BotService.delete(player: Player, bot: Bot): boolean
 	local mine = owned[player]
 	if mine then
 		mine[bot.id] = nil
+	end
+	for _, fn in deletedListeners do
+		xpcall(fn, function(err: any)
+			warn("[BotService] delete listener failed: " .. tostring(err))
+		end, player, bot.id)
 	end
 	PlotService.updateSign(player, profile.stars, #profile.bots)
 	fireChange(player)

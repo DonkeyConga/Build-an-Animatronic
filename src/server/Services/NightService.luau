@@ -58,6 +58,7 @@ local wandering: { [string]: Wanderer } = {}
 local byPlayer: { [Player]: { [string]: boolean } } = {}
 local occupied: { [Model]: { [any]: string } } = {}
 local rebootPrompts: { [string]: ProximityPrompt } = {}
+local floorCache: { [Model]: Instance } = {} -- plot -> its PizzeriaFloor (a recursive search)
 local inNight = false
 local lastPhase = ""
 local lastLeft = -1
@@ -102,7 +103,13 @@ NightService.world = {
 		if folder == nil then
 			return out
 		end
-		local floor = plot:FindFirstChild("PizzeriaFloor", true)
+		local floor: Instance? = floorCache[plot]
+		if floor == nil then
+			floor = plot:FindFirstChild("PizzeriaFloor", true)
+			if floor ~= nil then
+				floorCache[plot] = floor
+			end
+		end
 		for _, child in folder:GetChildren() do
 			if child:IsA("BasePart") then
 				local part = child :: BasePart
@@ -227,11 +234,10 @@ function NightService.applyDawn(bots: { Bot }, isWandering: (string) -> boolean)
 	return count
 end
 
--- The Reboot fee: two minutes of this bot's normal (unglitched, daytime) income at its spot. A
--- bot on the stand is priced as a stage bot so bringing it back never makes a reboot cheaper.
+-- The Reboot fee: two minutes of this bot's normal (unglitched, daytime) STAGE income, wherever
+-- it stands now, so bringing a bot back and putting it on a pad never makes a reboot cheaper.
 function NightService.rebootFee(bot: Bot): number
-	local kind = if string.sub(bot.spot, 1, 3) == "Pad" then "Pad" else "Stage"
-	local rate = Economy.incomePerMinute(BotRules.showpower(bot.parts, false), kind, false)
+	local rate = Economy.incomePerMinute(BotRules.showpower(bot.parts, false), "Stage", false)
 	return math.max(0, Economy.rebootCost(rate))
 end
 
@@ -678,7 +684,19 @@ function NightService.wire()
 		end
 	end)
 
-	DataService.onRelease(function(player: Player, _profile: Profile)
+	-- A deleted bot leaves no wander state or Reboot prompt behind.
+	BotService.onDeleted(function(_player: Player, botId: string)
+		local entry = wandering[botId]
+		if entry then
+			forget(entry)
+		end
+		removeReboot(botId)
+	end)
+
+	DataService.onRelease(function(player: Player, profile: Profile)
+		for _, bot in profile.bots do
+			removeReboot(bot.id) -- every bot, not just the wanderers
+		end
 		local mine = byPlayer[player]
 		if mine then
 			for botId in mine do

@@ -60,11 +60,27 @@ local function onPlayerAdded(player: Player)
 	end
 	local handle = PlotService.assign(player) -- nil only if all plots are taken (cannot happen at MaxPlayers 6)
 	if handle then
-		PlotService.updateSign(player, profile.stars, #profile.bots)
-		CarryService.watch(player)
-		DeliveryService.load(player) -- a visible crate for every profile.crates entry
-		BotService.spawnAll(player) -- every saved bot at its stand or spot
-		EconomyService.join(player) -- offline pay, Barrier, stars and goals caught up, first State
+		-- Each step is isolated (R35 style): one failure warns with a traceback and never skips the rest.
+		local function step(name: string, fn: () -> ())
+			xpcall(fn, function(err: any)
+				warn(`[Main] join step {name} failed for {player.Name}: {tostring(err)}\n{debug.traceback()}`)
+			end)
+		end
+		step("updateSign", function()
+			PlotService.updateSign(player, profile.stars, #profile.bots)
+		end)
+		step("CarryService.watch", function()
+			CarryService.watch(player)
+		end)
+		step("DeliveryService.load", function()
+			DeliveryService.load(player) -- a visible crate for every profile.crates entry
+		end)
+		step("BotService.spawnAll", function()
+			BotService.spawnAll(player) -- every saved bot at its stand or spot
+		end)
+		step("EconomyService.join", function()
+			EconomyService.join(player) -- offline pay, Barrier, stars and goals caught up, first State
+		end)
 	end
 	player.CharacterAdded:Connect(function(character)
 		teleportToSpawn(player, character)

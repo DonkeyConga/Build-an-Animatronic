@@ -7,7 +7,8 @@ export type PlotHandle = {
 	index: number,
 	model: Model,
 	owner: Player,
-	marker: (name: string) -> Instance,
+	marker: (name: string) -> Instance, -- asserts the marker exists
+	findMarker: (name: string) -> Instance?, -- nil when the marker is missing
 }
 
 local PlotService = {}
@@ -81,6 +82,9 @@ function PlotService.assign(player: Player): PlotHandle?
 					local found = model:FindFirstChild(name, true)
 					assert(found, "plot " .. index .. " has no marker " .. name)
 					return found
+				end,
+				findMarker = function(name: string): Instance?
+					return model:FindFirstChild(name, true)
 				end,
 			}
 			byPlayer[player] = handle
